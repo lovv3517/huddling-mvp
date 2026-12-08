@@ -30,7 +30,22 @@ export async function proxy(request: NextRequest) {
   );
 
   // 로그인 상태를 확인하면서 필요하면 새로 고쳐요. 이 줄을 지우면 안 돼요.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+
+  // 로그인 안 한 사람이 /rooms 아래 주소에 오면 로그인 화면으로 보내요.
+  const { pathname } = request.nextUrl;
+  const isRooms = pathname === "/rooms" || pathname.startsWith("/rooms/");
+  if (isRooms && !data?.claims) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    const redirectResponse = NextResponse.redirect(url);
+    // 위에서 새로 고친 로그인 쿠키가 있으면 함께 넘겨요.
+    response.cookies
+      .getAll()
+      .forEach((cookie) => redirectResponse.cookies.set(cookie));
+    return redirectResponse;
+  }
 
   return response;
 }

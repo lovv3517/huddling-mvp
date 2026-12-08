@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "나만의 MVP",
-  description: "허들링 클럽 MVP 스타터 템플릿",
+  title: "자취방 비교 노트",
+  description: "후보 방의 한 달 실제 비용, 출퇴근 시간, 현장 메모를 한 표에서 비교해요.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
