@@ -40,6 +40,22 @@
 - 연결 코드: `lib/supabase/client.ts`, `lib/supabase/server.ts`, `proxy.ts`
 - 표, 로그인 화면, 기능 화면은 아직 없어요.
 
+### 0-4. 로그인 메일은 Resend + 내 도메인(notehouse.app)으로 보내요
+**상태: 확정 (2026-12-12)**
+- **문제:** Supabase 기본 메일 서버는 로그인 메일을 **한 시간에 2통**만 보내요. 직접 메일 서버(SMTP)를 연결하지 않으면 이 숫자를 바꿀 수 없어요. 홍보(1월 중순)를 시작하면 실제 사용자가 로그인 메일을 못 받게 돼요.
+- **결정:**
+  - 메일 발송 서비스는 **Resend 무료 요금제**를 써요. 하루 100통, 한 달 3,000통까지 무료예요. *(가정: 2026-12 기준 요금표, 바뀔 수 있어요)*
+  - 도메인 **notehouse.app**을 Vercel(DOHYO 팀)에서 샀어요. 보내는 주소는 `login@notehouse.app`이에요.
+  - Resend 지역은 **도쿄**예요. 서울 지역이 없어서 가장 가까운 곳으로 골랐어요.
+  - Vercel DNS에 Resend가 준 메일 인증 레코드 4줄(DKIM, SPF용 CNAME 2개, DMARC)을 넣었어요.
+  - Supabase 대시보드 > Authentication > Emails > SMTP Settings에 Resend를 연결하고, Rate Limits에서 메일 한도를 **한 시간에 30통**으로 올려요. Resend 하루 100통 안에서 한꺼번에 몰려도 버틸 만큼 잡았어요. *(가정)*
+  - **같은 사람에게는 60초에 한 통**(Minimum interval per user, 기본값)은 그대로 둬요. 남의 이메일로 메일 폭탄을 보내는 걸 막고 무료 한도를 아껴요. 1분 안에 다시 누르면 "너무 자주 보냈어요"가 나오는 건 정상이에요.
+  - 클릭·열람 추적(tracking)은 꺼 둬요. 켜면 로그인 링크 주소가 바뀌어요.
+  - 메일 문구는 한국어로 바꿨어요. Supabase 대시보드 > Emails > Templates의 **Magic link or OTP**(이미 가입한 사람)와 **Confirm sign up**(처음 로그인하는 사람) 두 개예요. 제목은 둘 다 "[자취방 비교 노트] 로그인 링크예요"이고, 링크 부분(`{{ .ConfirmationURL }}`)은 그대로 뒀어요.
+- **비밀 키:** Resend API 키(SMTP 비밀번호)는 **Supabase 대시보드에만** 넣었어요. 코드, `.env.local`, GitHub에는 없어요.
+- **고른 이유:** 도메인 없이 Gmail 주소로 보내는 방법(Brevo)도 있었어요. 하지만 스팸함으로 갈 가능성이 커서, 1년에 도메인 값을 내고 Resend를 쓰기로 했어요.
+- **나중에 할 것:** 하루 100통이 모자라면 Resend 유료 요금제를 쓰거나 Supabase 한도를 다시 조정하기. notehouse.app을 사이트 주소로도 쓰기.
+
 ---
 
 ## A. 로그인과 권한
