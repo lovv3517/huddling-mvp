@@ -1,8 +1,12 @@
 // 서버에서 Supabase를 쓸 때 부르는 함수예요. (서버 컴포넌트, 서버 함수, 라우트 핸들러)
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 
 export async function createClient() {
+  // 로그인 확인 코드가 안에서 '지금 시각'을 써요.
+  // Next.js에 "이 부분은 요청마다 새로 계산해요"라고 먼저 알려 줘요.
+  await connection();
   const cookieStore = await cookies();
 
   return createServerClient(

@@ -1,22 +1,91 @@
-// 내 후보 방 화면이에요. 지금은 비어 있고, 다음 슬라이스(S3)에서 채워요.
+// 내 후보 방 목록 화면이에요.
+// 상태: 빈 목록 / 방 목록 / 20개를 채움(넣기 버튼 막힘)
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { ROOM_COLUMNS, ROOM_LIMIT, formatArea, listPrice, type Room } from "@/lib/rooms";
 import { signOut } from "./actions";
+
+const addButtonClass =
+  "flex h-12 w-full items-center justify-center rounded-lg bg-foreground px-6 text-base font-semibold text-background sm:w-fit";
 
 export default function RoomsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-5 py-8">
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-5 py-6">
       <Suspense fallback={<div className="h-10" />}>
         <AccountBar />
       </Suspense>
-      <section>
+      <section className="flex flex-col gap-5">
         <h1 className="text-2xl font-bold">내 후보 방</h1>
-        <p className="mt-6 rounded-xl border border-dashed border-black/15 p-8 text-center text-sm opacity-70 dark:border-white/20">
-          아직 넣은 방이 없어요.
-        </p>
+        <Suspense fallback={<p className="text-sm opacity-60">불러오는 중…</p>}>
+          <RoomList />
+        </Suspense>
       </section>
     </main>
+  );
+}
+
+async function RoomList() {
+  const supabase = await createClient();
+  // RLS 때문에 내 방만 읽혀요.
+  const { data, error } = await supabase
+    .from("rooms")
+    .select(ROOM_COLUMNS)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    return <p role="alert" className="text-sm text-red-600">방 목록을 불러오지 못했어요. 새로 고침해 주세요.</p>;
+  }
+
+  const rooms = (data ?? []) as Room[];
+  const full = rooms.length >= ROOM_LIMIT;
+
+  return (
+    <>
+      {full ? (
+        <div className="flex flex-col gap-2">
+          <button type="button" disabled className={`${addButtonClass} opacity-40`}>
+            후보 방 넣기
+          </button>
+          <p className="text-sm opacity-70">{ROOM_LIMIT}개까지 넣을 수 있어요</p>
+        </div>
+      ) : (
+        <Link href="/rooms/new" className={addButtonClass}>
+          후보 방 넣기
+        </Link>
+      )}
+
+      {rooms.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-black/15 p-8 text-center text-sm opacity-70 dark:border-white/20">
+          아직 후보 방이 없어요
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm opacity-60">
+            {rooms.length} / {ROOM_LIMIT}개
+          </p>
+          <ul className="divide-y divide-black/10 border-y border-black/10 dark:divide-white/15 dark:border-white/15">
+            {rooms.map((room) => (
+              <li key={room.id}>
+                <Link
+                  href={`/rooms/${room.id}`}
+                  className="flex items-center justify-between gap-4 py-4 hover:bg-black/[0.03] dark:hover:bg-white/5"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-base font-semibold">{room.name}</span>
+                    {room.area_m2 !== null && (
+                      <span className="block text-sm opacity-60">{formatArea(room.area_m2)}</span>
+                    )}
+                  </span>
+                  <span className="shrink-0 text-right text-base tabular-nums">{listPrice(room)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   );
 }
 
