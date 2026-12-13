@@ -25,6 +25,7 @@ import {
   secondaryButtonClass,
 } from "../room-form";
 import { CommuteSection } from "./commute-section";
+import { FieldCostsSection } from "./field-costs-section";
 
 const initialState: RoomFormState = { status: "idle" };
 
@@ -169,6 +170,9 @@ export function RoomEditor({
 
         {/* 출퇴근 (S7): 방 정보 고치기와 따로 적고 저장해요. */}
         <CommuteSection room={room} />
+
+        {/* 현장에서 들은 것 (S9): 관리비는 위 '방 정보'와 같은 값이에요. */}
+        <FieldCostsSection room={room} />
       </div>
     );
   }

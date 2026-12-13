@@ -18,12 +18,16 @@ export type Room = {
   unconfirmed_fields: string[]; // AI가 채워서 '확인 필요'인 칸 이름 (S5)
   commute_minutes: number | null; // 회사까지 대중교통 시간, 분 (S7)
   commute_transfers: number | null; // 환승 횟수 (S7)
+  included_items: CostItem[]; // 관리비에 포함된 항목 (S9)
+  separate_costs: Partial<Record<CostItem, number>>; // 따로 내는 항목별 한 달 금액, 만 원 (S9)
+  jeonse_monthly_interest: number | null; // 전세 한 달 대출 이자·보험료, 만 원 (S9)
+  move_in: string | null; // 입주 가능일 "2027-02-15" 또는 "협의" (S9)
   created_at: string;
   updated_at: string;
 };
 
 export const ROOM_COLUMNS =
-  "id, name, contract_type, deposit, monthly_rent, maintenance_fee, area_m2, floor, address, source_url, unconfirmed_fields, commute_minutes, commute_transfers, created_at, updated_at";
+  "id, name, contract_type, deposit, monthly_rent, maintenance_fee, area_m2, floor, address, source_url, unconfirmed_fields, commute_minutes, commute_transfers, included_items, separate_costs, jeonse_monthly_interest, move_in, created_at, updated_at";
 
 // 폼에 적은 값 그대로 (오류가 나도 지우지 않고 다시 보여 주려고 글자로 둬요)
 export type RoomFormValues = {
@@ -40,10 +44,20 @@ export type RoomFormValues = {
 
 export type RoomFieldErrors = Partial<Record<keyof RoomFormValues, string>>;
 
-// 출퇴근 칸은 따로 저장해요(S7). 방 정보 고치기 폼에는 들어가지 않아요.
+// 출퇴근 칸(S7)과 현장 비용 칸(S9)은 따로 저장해요. 방 정보 고치기 폼에는 들어가지 않아요.
+// (관리비는 두 곳 모두에서 고칠 수 있어요.)
 export type RoomInput = Omit<
   Room,
-  "id" | "unconfirmed_fields" | "commute_minutes" | "commute_transfers" | "created_at" | "updated_at"
+  | "id"
+  | "unconfirmed_fields"
+  | "commute_minutes"
+  | "commute_transfers"
+  | "included_items"
+  | "separate_costs"
+  | "jeonse_monthly_interest"
+  | "move_in"
+  | "created_at"
+  | "updated_at"
 >;
 
 const UUID_PATTERN =
@@ -315,4 +329,142 @@ export function formatCommute(minutes: number | null, transfers: number | null):
   const head = parts.join(" ");
   if (transfers === null) return head;
   return `${head} · 환승 ${transfers}번`;
+}
+
+// ---------- 현장에서 들은 관리비와 포함 항목 (S9) ----------
+// 항목 5개를 체크하면 "관리비에 포함", 안 하면 "따로 냄"이에요. 따로 내는 항목마다 한 달 금액을 적어요. (decisions 8번)
+// 전세 방은 한 달 대출 이자·보험료를 적어요. (decisions 9번)
+export const COST_ITEMS = ["water", "internet", "electric", "gas", "tv"] as const;
+export type CostItem = (typeof COST_ITEMS)[number];
+
+export const COST_ITEM_LABELS: Record<CostItem, string> = {
+  water: "수도",
+  internet: "인터넷",
+  electric: "전기",
+  gas: "가스",
+  tv: "TV",
+};
+
+export const MOVE_IN_NEGOTIABLE = "협의";
+const MAX_MANWON = 2_000_000_000;
+
+export type FieldCostsFormValues = {
+  maintenance_fee: string;
+  included: CostItem[];
+  costs: Record<CostItem, string>;
+  jeonse_monthly_interest: string;
+  move_in_type: "" | "date" | "negotiable";
+  move_in_date: string;
+};
+
+export type FieldCostsErrorKey = "maintenance_fee" | "jeonse_monthly_interest" | "move_in" | `cost_${CostItem}`;
+export type FieldCostsFieldErrors = Partial<Record<FieldCostsErrorKey, string>>;
+
+export type FieldCostsInput = {
+  maintenance_fee: number | null;
+  included_items: CostItem[];
+  separate_costs: Partial<Record<CostItem, number>>;
+  jeonse_monthly_interest?: number | null; // 전세 방일 때만 저장해요
+  move_in: string | null;
+};
+
+export function isCostItem(value: string): value is CostItem {
+  return (COST_ITEMS as readonly string[]).includes(value);
+}
+
+export function fieldCostsToFormValues(room: Room): FieldCostsFormValues {
+  const costs = {} as Record<CostItem, string>;
+  for (const item of COST_ITEMS) costs[item] = room.separate_costs?.[item]?.toString() ?? "";
+  const moveIn = room.move_in;
+  return {
+    maintenance_fee: room.maintenance_fee?.toString() ?? "",
+    included: [...(room.included_items ?? [])],
+    costs,
+    jeonse_monthly_interest: room.jeonse_monthly_interest?.toString() ?? "",
+    move_in_type: moveIn === null ? "" : moveIn === MOVE_IN_NEGOTIABLE ? "negotiable" : "date",
+    move_in_date: moveIn !== null && moveIn !== MOVE_IN_NEGOTIABLE ? moveIn : "",
+  };
+}
+
+export function readFieldCostsValues(formData: FormData): FieldCostsFormValues {
+  const get = (key: string) => String(formData.get(key) ?? "");
+  const costs = {} as Record<CostItem, string>;
+  for (const item of COST_ITEMS) costs[item] = get(`cost_${item}`);
+  const type = get("move_in_type");
+  return {
+    maintenance_fee: get("maintenance_fee"),
+    included: formData.getAll("included").map(String).filter(isCostItem),
+    costs,
+    jeonse_monthly_interest: get("jeonse_monthly_interest"),
+    move_in_type: type === "date" || type === "negotiable" ? type : "",
+    move_in_date: get("move_in_date"),
+  };
+}
+
+function isRealDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const d = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === text;
+}
+
+// 서버에서 저장하기 전에 꼭 거치는 확인이에요. 금액은 0 이상 만 원 단위 정수예요.
+// 체크한(관리비에 포함된) 항목의 금액은 지워요. 포함이라 따로 내지 않으니까요.
+export function validateFieldCosts(
+  values: FieldCostsFormValues,
+  isJeonse: boolean,
+): { ok: true; input: FieldCostsInput } | { ok: false; errors: FieldCostsFieldErrors } {
+  const errors: FieldCostsFieldErrors = {};
+  const money = (raw: string, key: FieldCostsErrorKey) => {
+    const text = raw.replace(/[,\s]/g, "");
+    if (text === "") return null;
+    if (!/^\d+$/.test(text)) {
+      errors[key] = "0 이상 만 원 단위 숫자로 적어 주세요. 예) 7";
+      return null;
+    }
+    const n = Number(text);
+    if (n > MAX_MANWON) {
+      errors[key] = "숫자가 너무 커요";
+      return null;
+    }
+    return n;
+  };
+
+  const maintenance_fee = money(values.maintenance_fee, "maintenance_fee");
+  const included_items = COST_ITEMS.filter((item) => values.included.includes(item));
+  const separate_costs: Partial<Record<CostItem, number>> = {};
+  for (const item of COST_ITEMS) {
+    if (included_items.includes(item)) continue;
+    const n = money(values.costs[item], `cost_${item}`);
+    if (n !== null) separate_costs[item] = n;
+  }
+
+  const input: FieldCostsInput = { maintenance_fee, included_items, separate_costs, move_in: null };
+  if (isJeonse) input.jeonse_monthly_interest = money(values.jeonse_monthly_interest, "jeonse_monthly_interest");
+
+  if (values.move_in_type === "negotiable") input.move_in = MOVE_IN_NEGOTIABLE;
+  else if (values.move_in_type === "date") {
+    if (!isRealDate(values.move_in_date)) errors.move_in = "입주 가능일을 골라 주세요";
+    else input.move_in = values.move_in_date;
+  }
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, input };
+}
+
+// 아무것도 안 적었으면 true ("비어 있음" 상태)
+export function fieldCostsEmpty(room: Room): boolean {
+  return (
+    room.maintenance_fee === null &&
+    (room.included_items ?? []).length === 0 &&
+    Object.keys(room.separate_costs ?? {}).length === 0 &&
+    room.jeonse_monthly_interest === null &&
+    room.move_in === null
+  );
+}
+
+// "2027-02-15" → "2027년 2월 15일", "협의" → "협의"
+export function formatMoveIn(moveIn: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(moveIn);
+  if (!m) return moveIn;
+  return `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일`;
 }

@@ -10,12 +10,16 @@ import {
   isAiField,
   isRoomId,
   readCommuteValues,
+  readFieldCostsValues,
   readFormValues,
   remainingUnconfirmed,
   validateCommute,
+  validateFieldCosts,
   validateRoom,
   type CommuteFieldErrors,
   type CommuteFormValues,
+  type FieldCostsFieldErrors,
+  type FieldCostsFormValues,
   type RoomFieldErrors,
   type RoomFormValues,
 } from "@/lib/rooms";
@@ -442,6 +446,69 @@ export async function updateCommute(
   const { data, error } = await supabase
     .from("rooms")
     .update(result.input)
+    .eq("id", roomId)
+    .select("id");
+  if (error) {
+    return { status: "error", message: "저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요.", values };
+  }
+  if (!data || data.length === 0) {
+    return { status: "error", message: "방을 찾을 수 없어요", values };
+  }
+
+  revalidatePath("/rooms");
+  revalidatePath(`/rooms/${roomId}`);
+  return { status: "saved", savedAt: Date.now() };
+}
+
+// ---------- 현장에서 관리비와 포함 항목 적기 (S9) ----------
+// "현장에서 들은 것" 칸의 "저장하기"가 불러요. 금액이 0 이상 숫자인지 확인하고, 내 방일 때만 바뀌어요(RLS).
+export type FieldCostsFormState =
+  | { status: "idle" }
+  | { status: "saved"; savedAt: number }
+  | {
+      status: "error";
+      message?: string;
+      fieldErrors?: FieldCostsFieldErrors;
+      values: FieldCostsFormValues;
+    };
+
+export async function updateFieldCosts(
+  roomId: string,
+  _prev: FieldCostsFormState,
+  formData: FormData,
+): Promise<FieldCostsFormState> {
+  const values = readFieldCostsValues(formData);
+  if (!isRoomId(roomId)) {
+    return { status: "error", message: "방을 찾을 수 없어요", values };
+  }
+
+  const supabase = await requireUser();
+
+  // 전세 방인지, 관리비가 '확인 필요'인지 알아야 해서 먼저 읽어요.
+  const { data: before } = await supabase
+    .from("rooms")
+    .select("contract_type, maintenance_fee, unconfirmed_fields")
+    .eq("id", roomId)
+    .maybeSingle();
+  if (!before) {
+    return { status: "error", message: "방을 찾을 수 없어요", values };
+  }
+
+  const result = validateFieldCosts(values, before.contract_type === "jeonse");
+  if (!result.ok) {
+    return { status: "error", fieldErrors: result.errors, values };
+  }
+
+  // 관리비 값을 바꿨으면 사용자가 직접 확인한 것으로 보고 '확인 필요'에서 빼요. (S6과 같은 규칙)
+  const unconfirmed = before.unconfirmed_fields as string[];
+  const update: Record<string, unknown> = { ...result.input };
+  if (before.maintenance_fee !== result.input.maintenance_fee && unconfirmed.includes("maintenance_fee")) {
+    update.unconfirmed_fields = unconfirmed.filter((f) => f !== "maintenance_fee");
+  }
+
+  const { data, error } = await supabase
+    .from("rooms")
+    .update(update)
     .eq("id", roomId)
     .select("id");
   if (error) {
