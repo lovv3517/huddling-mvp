@@ -7,8 +7,10 @@ import { createClient } from "@/lib/supabase/server";
 import {
   AI_FIELDS,
   ROOM_LIMIT,
+  isAiField,
   isRoomId,
   readFormValues,
+  remainingUnconfirmed,
   validateRoom,
   type RoomFieldErrors,
   type RoomFormValues,
@@ -250,9 +252,24 @@ export async function updateRoom(
   }
 
   const supabase = await requireUser();
+
+  // 값이 바뀐 칸은 '확인 필요'에서 빼요. (S6) 지금 저장된 값과 비교해야 해서 먼저 읽어요.
+  const { data: before } = await supabase
+    .from("rooms")
+    .select(AI_FIELDS.join(", ") + ", unconfirmed_fields")
+    .eq("id", roomId)
+    .maybeSingle();
+  if (!before) {
+    return { status: "error", message: "방을 찾을 수 없어요", values };
+  }
+  const unconfirmed_fields = remainingUnconfirmed(
+    before as unknown as Record<string, unknown> & { unconfirmed_fields: string[] },
+    result.input,
+  );
+
   const { data, error } = await supabase
     .from("rooms")
-    .update(result.input)
+    .update({ ...result.input, unconfirmed_fields })
     .eq("id", roomId)
     .select("id");
 
@@ -339,4 +356,54 @@ export async function readCaptureFields(roomId: string, captureId: string): Prom
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
   return { status: "filled", fields: filled };
+}
+
+// ---------- 읽은 숫자 확인하기 (S6) ----------
+// "맞아요" / "모두 맞아요" 버튼이 불러요. 내 방일 때만 바뀌어요(RLS).
+export type ConfirmResult = { ok: true } | { ok: false; message: string };
+
+const CONFIRM_FAILED = "저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요.";
+
+// "맞아요": 그 칸 하나만 '확인 필요' 목록에서 빼요.
+export async function confirmRoomField(roomId: string, field: string): Promise<ConfirmResult> {
+  if (!isRoomId(roomId) || !isAiField(field)) return { ok: false, message: CONFIRM_FAILED };
+  const supabase = await requireUser();
+
+  const { data: room } = await supabase
+    .from("rooms")
+    .select("unconfirmed_fields")
+    .eq("id", roomId)
+    .maybeSingle();
+  if (!room) return { ok: false, message: "방을 찾을 수 없어요" };
+
+  const next = (room.unconfirmed_fields as string[]).filter((f) => f !== field);
+  const { data, error } = await supabase
+    .from("rooms")
+    .update({ unconfirmed_fields: next })
+    .eq("id", roomId)
+    .select("id");
+  if (error) return { ok: false, message: CONFIRM_FAILED };
+  if (!data || data.length === 0) return { ok: false, message: "방을 찾을 수 없어요" };
+
+  revalidatePath("/rooms");
+  revalidatePath(`/rooms/${roomId}`);
+  return { ok: true };
+}
+
+// "모두 맞아요": '확인 필요' 목록을 비워요.
+export async function confirmAllRoomFields(roomId: string): Promise<ConfirmResult> {
+  if (!isRoomId(roomId)) return { ok: false, message: CONFIRM_FAILED };
+  const supabase = await requireUser();
+
+  const { data, error } = await supabase
+    .from("rooms")
+    .update({ unconfirmed_fields: [] })
+    .eq("id", roomId)
+    .select("id");
+  if (error) return { ok: false, message: CONFIRM_FAILED };
+  if (!data || data.length === 0) return { ok: false, message: "방을 찾을 수 없어요" };
+
+  revalidatePath("/rooms");
+  revalidatePath(`/rooms/${roomId}`);
+  return { ok: true };
 }

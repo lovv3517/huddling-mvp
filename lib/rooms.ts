@@ -228,3 +228,27 @@ export type AiField = (typeof AI_FIELDS)[number];
 export function needsCheck(room: Room, field: AiField): boolean {
   return room.unconfirmed_fields.includes(field);
 }
+
+export function isAiField(value: string): value is AiField {
+  return (AI_FIELDS as readonly string[]).includes(value);
+}
+
+// ---------- '확인 필요' 지우기 (S6) ----------
+// 고치기로 저장할 때, 값이 바뀐 칸은 사용자가 직접 확인한 것으로 보고 '확인 필요'에서 빼요.
+// 값을 그대로 둔 칸은 '확인 필요'로 남아요.
+function sameValue(before: unknown, after: unknown): boolean {
+  if (before === null || before === undefined) return after === null || after === undefined;
+  if (after === null || after === undefined) return false;
+  // 면적처럼 숫자 칸은 23 과 23.0 을 같은 값으로 봐요.
+  if (typeof after === "number") return Number(before) === after;
+  return before === after;
+}
+
+export function remainingUnconfirmed(
+  before: Record<string, unknown> & { unconfirmed_fields: string[] },
+  after: RoomInput,
+): string[] {
+  return before.unconfirmed_fields.filter(
+    (field) => isAiField(field) && sameValue(before[field], after[field]),
+  );
+}

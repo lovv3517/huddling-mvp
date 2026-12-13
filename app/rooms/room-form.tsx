@@ -16,9 +16,11 @@ type Props = {
   values: RoomFormValues;
   fieldErrors?: RoomFieldErrors;
   message?: string;
+  unconfirmed?: string[]; // AI가 채워서 아직 '확인 필요'인 칸 이름 (S6)
 };
 
-export function RoomFields({ values, fieldErrors = {}, message }: Props) {
+export function RoomFields({ values, fieldErrors = {}, message, unconfirmed = [] }: Props) {
+  const flag = (field: string) => unconfirmed.includes(field);
   return (
     <div className="flex flex-col gap-5">
       <Field id="name" label="방 이름" error={fieldErrors.name}>
@@ -37,7 +39,10 @@ export function RoomFields({ values, fieldErrors = {}, message }: Props) {
       </Field>
 
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">계약 형태</legend>
+        <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+          계약 형태
+          {flag("contract_type") && <CheckBadge />}
+        </legend>
         <div className="grid grid-cols-2 gap-2">
           {(
             [
@@ -68,16 +73,16 @@ export function RoomFields({ values, fieldErrors = {}, message }: Props) {
       </fieldset>
 
       <div className="grid grid-cols-2 gap-3">
-        <UnitField id="deposit" label="보증금" unit="만 원" value={values.deposit} error={fieldErrors.deposit} inputMode="numeric" placeholder="1000" />
-        <UnitField id="monthly_rent" label="월세" unit="만 원" value={values.monthly_rent} error={fieldErrors.monthly_rent} inputMode="numeric" placeholder="60" />
-        <UnitField id="maintenance_fee" label="관리비" unit="만 원" value={values.maintenance_fee} error={fieldErrors.maintenance_fee} inputMode="numeric" placeholder="7" />
-        <UnitField id="area_m2" label="전용 면적" unit="㎡" value={values.area_m2} error={fieldErrors.area_m2} inputMode="decimal" placeholder="23" />
-        <Field id="floor" label="층" error={fieldErrors.floor}>
+        <UnitField id="deposit" flagged={flag("deposit")} label="보증금" unit="만 원" value={values.deposit} error={fieldErrors.deposit} inputMode="numeric" placeholder="1000" />
+        <UnitField id="monthly_rent" flagged={flag("monthly_rent")} label="월세" unit="만 원" value={values.monthly_rent} error={fieldErrors.monthly_rent} inputMode="numeric" placeholder="60" />
+        <UnitField id="maintenance_fee" flagged={flag("maintenance_fee")} label="관리비" unit="만 원" value={values.maintenance_fee} error={fieldErrors.maintenance_fee} inputMode="numeric" placeholder="7" />
+        <UnitField id="area_m2" flagged={flag("area_m2")} label="전용 면적" unit="㎡" value={values.area_m2} error={fieldErrors.area_m2} inputMode="decimal" placeholder="23" />
+        <Field id="floor" label="층" flagged={flag("floor")} error={fieldErrors.floor}>
           <input id="floor" name="floor" type="text" defaultValue={values.floor} placeholder="3층" maxLength={30} className={inputClass} />
         </Field>
       </div>
 
-      <Field id="address" label="주소 (대략이어도 돼요)" error={fieldErrors.address}>
+      <Field id="address" label="주소 (대략이어도 돼요)" flagged={flag("address")} error={fieldErrors.address}>
         <input id="address" name="address" type="text" defaultValue={values.address} placeholder="예) 역삼동" maxLength={200} className={inputClass} />
       </Field>
 
@@ -99,23 +104,35 @@ export function RoomFields({ values, fieldErrors = {}, message }: Props) {
   );
 }
 
+// AI가 채워서 아직 확인하지 않은 칸 표시 (S6)
+function CheckBadge() {
+  return (
+    <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-semibold text-amber-950 dark:bg-amber-400/30 dark:text-amber-100">
+      확인 필요
+    </span>
+  );
+}
+
 function Field({
   id,
   label,
   hint,
   error,
+  flagged = false,
   children,
 }: {
   id: string;
   label: string;
   hint?: string;
   error?: string;
+  flagged?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
         {label}
+        {flagged && <CheckBadge />}
       </label>
       {children}
       {hint && !error && <p className="text-xs opacity-60">{hint}</p>}
@@ -136,6 +153,7 @@ function UnitField({
   error,
   inputMode,
   placeholder,
+  flagged,
 }: {
   id: string;
   label: string;
@@ -144,9 +162,10 @@ function UnitField({
   error?: string;
   inputMode: "numeric" | "decimal";
   placeholder: string;
+  flagged?: boolean;
 }) {
   return (
-    <Field id={id} label={label} error={error}>
+    <Field id={id} label={label} error={error} flagged={flagged}>
       <div className="relative">
         <input
           id={id}

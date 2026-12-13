@@ -14,7 +14,7 @@ export const maxDuration = 60;
 
 export default function RoomPage({ params }: PageProps<"/rooms/[id]">) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-5 py-6">
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-5 py-6 lg:max-w-5xl">
       <Link href="/rooms" className="w-fit text-sm opacity-70 underline-offset-4 hover:underline">
         ‹ 내 후보 방
       </Link>
