@@ -16,6 +16,9 @@ export default function RoomsPage() {
       <Suspense fallback={<div className="h-10" />}>
         <AccountBar />
       </Suspense>
+      <Suspense fallback={null}>
+        <WorkAddressNotice />
+      </Suspense>
       <section className="flex flex-col gap-5">
         <h1 className="text-2xl font-bold">내 후보 방</h1>
         <Suspense fallback={<p className="text-sm opacity-60">불러오는 중…</p>}>
@@ -100,14 +103,40 @@ async function AccountBar() {
   return (
     <header className="flex items-center justify-between gap-3">
       <p className="min-w-0 truncate text-sm opacity-80">{claims.email}</p>
-      <form action={signOut}>
-        <button
-          type="submit"
-          className="h-10 shrink-0 rounded-lg border border-black/15 px-4 text-sm font-medium dark:border-white/20"
+      <div className="flex shrink-0 gap-2">
+        <Link
+          href="/settings"
+          className="flex h-10 items-center rounded-lg border border-black/15 px-4 text-sm font-medium dark:border-white/20"
         >
-          로그아웃
-        </button>
-      </form>
+          설정
+        </Link>
+        <form action={signOut}>
+          <button
+            type="submit"
+            className="h-10 rounded-lg border border-black/15 px-4 text-sm font-medium dark:border-white/20"
+          >
+            로그아웃
+          </button>
+        </form>
+      </div>
     </header>
+  );
+}
+
+// 회사 주소가 없으면 위쪽에 안내를 보여 줘요. (S2) 주소가 있으면 아무것도 보이지 않아요.
+async function WorkAddressNotice() {
+  const supabase = await createClient();
+  // RLS 때문에 내 줄만 읽혀요.
+  const { data, error } = await supabase.from("profiles").select("work_address").maybeSingle();
+  if (error || data?.work_address) return null;
+
+  return (
+    <Link
+      href="/settings"
+      className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+    >
+      <span>회사 주소를 적어 주세요. 한 번만 적으면 돼요.</span>
+      <span className="shrink-0 font-semibold">적기 ›</span>
+    </Link>
   );
 }
