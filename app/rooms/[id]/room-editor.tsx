@@ -31,10 +31,12 @@ const initialState: RoomFormState = { status: "idle" };
 
 export function RoomEditor({
   room,
+  workAddress,
   readStatus,
   captureSection,
 }: {
   room: Room;
+  workAddress: string | null; // 회사 주소 (S2). 길찾기 열기(S8)에서 보여 줘요.
   readStatus?: React.ReactNode; // AI 캡처 읽기 안내 (S5). 고치는 중에도 같은 자리에 있어서 상태가 이어져요.
   captureSection?: React.ReactNode;
 }) {
@@ -169,7 +171,7 @@ export function RoomEditor({
         </dl>
 
         {/* 출퇴근 (S7): 방 정보 고치기와 따로 적고 저장해요. */}
-        <CommuteSection room={room} />
+        <CommuteSection room={room} workAddress={workAddress} />
 
         {/* 현장에서 들은 것 (S9): 관리비는 위 '방 정보'와 같은 값이에요. */}
         <FieldCostsSection room={room} />

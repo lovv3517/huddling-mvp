@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ROOM_COLUMNS, isRoomId, type Room } from "@/lib/rooms";
+import type { Profile } from "@/lib/profile";
 import { CAPTURE_BUCKET, CAPTURE_URL_SECONDS, type Capture } from "@/lib/captures";
 import { RoomEditor } from "./room-editor";
 import { CaptureGallery } from "./capture-gallery";
@@ -67,9 +68,16 @@ async function RoomSection({ params }: Pick<PageProps<"/rooms/[id]">, "params">)
     captures = rows.map((row) => ({ id: row.id, url: urlByPath.get(row.storage_path) ?? null }));
   }
 
+  // 회사 주소 (S2). RLS 때문에 내 줄만 읽혀요. 아직 안 적었으면 줄이 없어서 null이에요. (S8)
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("work_address")
+    .maybeSingle<Pick<Profile, "work_address">>();
+
   return (
     <RoomEditor
       room={room}
+      workAddress={profile?.work_address ?? null}
       readStatus={<CaptureReader roomId={room.id} />}
       captureSection={<CaptureGallery roomId={room.id} captures={captures} />}
     />

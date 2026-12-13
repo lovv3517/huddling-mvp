@@ -13,10 +13,12 @@ import {
 } from "@/lib/rooms";
 import { updateCommute, type CommuteFormState } from "../actions";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../room-form";
+import { DirectionsLinks } from "./directions-links";
 
 const initialState: CommuteFormState = { status: "idle" };
 
-export function CommuteSection({ room }: { room: Room }) {
+// workAddress: 회사 주소(S2). 지도에서 길찾기 열기(S8)에서 보여 줘요.
+export function CommuteSection({ room, workAddress }: { room: Room; workAddress: string | null }) {
   const [editing, setEditing] = useState(false);
   const [state, formAction, pending] = useActionState(
     async (prev: CommuteFormState, formData: FormData) => {
@@ -63,6 +65,9 @@ export function CommuteSection({ room }: { room: Room }) {
           </button>
         </div>
       )}
+
+      {/* 지도에서 길찾기 열기 (S8): 지도에서 본 시간을 위 칸에 적어요. */}
+      <DirectionsLinks roomAddress={room.address} workAddress={workAddress} />
     </section>
   );
 
