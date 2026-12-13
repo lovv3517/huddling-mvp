@@ -65,9 +65,18 @@ async function RoomList() {
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          <p className="text-sm opacity-60">
-            {rooms.length} / {ROOM_LIMIT}개
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm opacity-60">
+              {rooms.length} / {ROOM_LIMIT}개
+            </p>
+            {/* 한 표에서 비교하기 (S11) */}
+            <Link
+              href="/compare"
+              className="flex h-10 items-center rounded-lg border border-black/15 px-4 text-sm font-semibold dark:border-white/20"
+            >
+              비교 표 보기
+            </Link>
+          </div>
           <ul className="divide-y divide-black/10 border-y border-black/10 dark:divide-white/15 dark:border-white/15">
             {rooms.map((room) => (
               <li key={room.id}>
