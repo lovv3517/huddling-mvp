@@ -4,7 +4,9 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ROOM_COLUMNS, isRoomId, type Room } from "@/lib/rooms";
+import { CAPTURE_BUCKET, CAPTURE_URL_SECONDS, type Capture } from "@/lib/captures";
 import { RoomEditor } from "./room-editor";
+import { CaptureGallery } from "./capture-gallery";
 
 export default function RoomPage({ params }: PageProps<"/rooms/[id]">) {
   return (
@@ -42,5 +44,29 @@ async function RoomSection({ params }: Pick<PageProps<"/rooms/[id]">, "params">)
     );
   }
 
-  return <RoomEditor room={room} />;
+  // 캡처는 비공개 저장 공간에 있어서, 잠깐(1시간)만 열리는 주소를 만들어 보여 줘요.
+  const supabase = await createClient();
+  const { data: rows } = await supabase
+    .from("room_captures")
+    .select("id, storage_path")
+    .eq("room_id", room.id)
+    .order("created_at", { ascending: true });
+  let captures: Capture[] = (rows ?? []).map((row) => ({ id: row.id, url: null }));
+  if (rows && rows.length > 0) {
+    const { data: signed } = await supabase.storage
+      .from(CAPTURE_BUCKET)
+      .createSignedUrls(
+        rows.map((row) => row.storage_path),
+        CAPTURE_URL_SECONDS,
+      );
+    const urlByPath = new Map((signed ?? []).map((s) => [s.path, s.signedUrl]));
+    captures = rows.map((row) => ({ id: row.id, url: urlByPath.get(row.storage_path) ?? null }));
+  }
+
+  return (
+    <RoomEditor
+      room={room}
+      captureSection={<CaptureGallery roomId={room.id} captures={captures} />}
+    />
+  );
 }

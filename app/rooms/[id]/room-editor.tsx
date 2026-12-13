@@ -18,7 +18,13 @@ import {
 
 const initialState: RoomFormState = { status: "idle" };
 
-export function RoomEditor({ room }: { room: Room }) {
+export function RoomEditor({
+  room,
+  captureSection,
+}: {
+  room: Room;
+  captureSection?: React.ReactNode;
+}) {
   const [editing, setEditing] = useState(false);
   const [state, formAction, pending] = useActionState(
     async (prev: RoomFormState, formData: FormData) => {
@@ -65,6 +71,8 @@ export function RoomEditor({ room }: { room: Room }) {
           저장했어요
         </p>
       )}
+
+      {captureSection}
 
       <dl className="divide-y divide-black/10 border-y border-black/10 dark:divide-white/15 dark:border-white/15">
         <Row label="계약 형태" value={contractLabel(room.contract_type)} />
