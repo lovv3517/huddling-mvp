@@ -9,6 +9,7 @@ import { CAPTURE_BUCKET, CAPTURE_URL_SECONDS, type Capture } from "@/lib/capture
 import { RoomEditor } from "./room-editor";
 import { CaptureGallery } from "./capture-gallery";
 import { CaptureReader } from "./capture-reader";
+import { DeleteRoomSection } from "./delete-room-section";
 
 // AI가 캡처를 읽는 데 몇 초~수십 초 걸릴 수 있어서, 이 화면의 서버 함수 시간을 넉넉히 둬요. (S5)
 export const maxDuration = 60;
@@ -75,11 +76,15 @@ async function RoomSection({ params }: Pick<PageProps<"/rooms/[id]">, "params">)
     .maybeSingle<Pick<Profile, "work_address">>();
 
   return (
-    <RoomEditor
-      room={room}
-      workAddress={profile?.work_address ?? null}
-      readStatus={<CaptureReader roomId={room.id} />}
-      captureSection={<CaptureGallery roomId={room.id} captures={captures} />}
-    />
+    <>
+      <RoomEditor
+        room={room}
+        workAddress={profile?.work_address ?? null}
+        readStatus={<CaptureReader roomId={room.id} />}
+        captureSection={<CaptureGallery roomId={room.id} captures={captures} />}
+      />
+      {/* 방 지우기 (S12) */}
+      <DeleteRoomSection roomId={room.id} roomName={room.name} />
+    </>
   );
 }

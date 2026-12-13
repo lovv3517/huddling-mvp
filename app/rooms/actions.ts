@@ -568,3 +568,63 @@ export async function updateFieldMemo(
   revalidatePath(`/rooms/${roomId}`);
   return { status: "saved", savedAt: Date.now() };
 }
+
+// ---------- 방 지우기 (S12) ----------
+// "정말 지울까요?"에서 "지우기"를 누르면 불러요. 되돌릴 수 없어요. (decisions 4번)
+// 순서: ① 지울 캡처 파일 위치를 모아 두기 → ② 방 줄 지우기(캡처 줄은 DB가 함께 지워요)
+//       → ③ 저장 공간에서 캡처 파일 지우기 → /rooms
+// 방 줄을 먼저 지워서, 중간에 실패해도 "캡처만 깨진 방"이 남지 않게 해요.
+// AI 읽기 기록(capture_reads)은 하루 한도를 세는 데 써서 지우지 않아요. (decisions 13번)
+export type DeleteRoomState = { status: "idle" } | { status: "error"; message: string };
+
+const DELETE_FAILED = "지우지 못했어요. 잠시 뒤에 다시 시도해 주세요.";
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+// 그 방 폴더(`{내 user_id}/{room_id}`)에 있는 파일 위치를 모두 모아요.
+async function listRoomFolder(supabase: Supabase, folder: string) {
+  const { data, error } = await supabase.storage.from(CAPTURE_BUCKET).list(folder, { limit: 1000 });
+  if (error) return null;
+  return (data ?? []).filter((file) => file.id).map((file) => `${folder}/${file.name}`); // id가 없는 건 폴더예요
+}
+
+export async function deleteRoom(roomId: string): Promise<DeleteRoomState> {
+  if (!isRoomId(roomId)) return { status: "error", message: "방을 찾을 수 없어요" };
+  const { supabase, userId } = await requireUserId();
+
+  // ① 지울 파일: 캡처 줄에 적힌 파일 + 그 방 폴더에 남은 파일(올리다 멈춘 파일 등)
+  //    방 줄을 지우면 캡처 줄도 사라지니, 먼저 모아 둬요. 남의 방이면 RLS 때문에 0줄이에요.
+  const { data: rows, error: rowsError } = await supabase
+    .from("room_captures")
+    .select("storage_path")
+    .eq("room_id", roomId);
+  if (rowsError) return { status: "error", message: DELETE_FAILED };
+  const paths = new Set<string>((rows ?? []).map((row) => row.storage_path));
+
+  // ② 방 줄 지우기. 내 방일 때만 지워져요(RLS). 남의 방이거나 없는 방이면 0줄이에요.
+  const { data: deleted, error } = await supabase
+    .from("rooms")
+    .delete()
+    .eq("id", roomId)
+    .select("id");
+  if (error) return { status: "error", message: DELETE_FAILED };
+  if (!deleted || deleted.length === 0) return { status: "error", message: "방을 찾을 수 없어요" };
+
+  // ③ 저장 공간에서 파일 지우기. 폴더는 내 폴더 안의 그 방 폴더예요(저장 공간 규칙도 내 폴더만 지우게 해요).
+  //    한 번 실패하면 한 번 더 해 봐요. 그래도 남으면 기록만 남겨요(남은 파일은 나만 볼 수 있는 비공개예요).
+  const folder = `${userId}/${roomId}`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const inFolder = await listRoomFolder(supabase, folder);
+    for (const path of inFolder ?? []) paths.add(path);
+    if (paths.size === 0 && inFolder !== null) break;
+    const { error: removeError } =
+      paths.size > 0 ? await supabase.storage.from(CAPTURE_BUCKET).remove([...paths]) : { error: null };
+    if (!removeError && inFolder !== null) break;
+    if (attempt === 1) console.error("[deleteRoom] 캡처 파일을 다 지우지 못했어요", { roomId, removeError });
+  }
+
+  revalidatePath("/rooms");
+  revalidatePath("/compare");
+  revalidatePath(`/rooms/${roomId}`);
+  redirect("/rooms");
+}
