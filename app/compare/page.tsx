@@ -246,8 +246,11 @@ function DepositCell({ room }: { room: Room }) {
   if (room.deposit === null && label === null) return <Empty />;
   return (
     <Checked on={check}>
-      {label && <span className="opacity-60">{label} </span>}
-      {room.deposit !== null ? formatMoney(room.deposit) : <Empty text="보증금 모름" />}
+      {/* 계약 형태를 금액 앞에 붙이면 "월세 1,500만 원"처럼 월세 금액으로 읽혀서, 금액 아래 줄에 따로 적어요. */}
+      <span className="flex flex-col">
+        <span>{room.deposit !== null ? formatMoney(room.deposit) : <Empty text="보증금 모름" />}</span>
+        {label && <span className="text-xs opacity-60">{label} 계약</span>}
+      </span>
     </Checked>
   );
 }
