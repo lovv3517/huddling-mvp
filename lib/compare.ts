@@ -19,13 +19,14 @@ export type MonthlyCost = {
   needsCheck: boolean; // 더한 값 중 '확인 필요'가 하나라도 있으면 true
 };
 
-// "가스비 모름"처럼 빠진 항목을 부르는 이름 (가정: 문서 예시 "가스비 모름"에 맞춘 이름)
+// 빠진 공과금을 한데 묶어 부를 때 쓰는 짧은 이름. 예) "가스·TV 모름"
+// (사용자 결정 2026-12-13: "수도비 모름, 인터넷비 모름, …"처럼 길게 늘어놓지 않아요. decisions 9번)
 const MISSING_LABELS: Record<CostItem, string> = {
-  water: "수도비",
-  internet: "인터넷비",
-  electric: "전기비",
-  gas: "가스비",
-  tv: "TV 요금",
+  water: "수도",
+  internet: "인터넷",
+  electric: "전기",
+  gas: "가스",
+  tv: "TV",
 };
 
 // 월세 방: 월세 + 관리비 + 따로 내는 항목 금액
@@ -63,12 +64,19 @@ export function monthlyCost(room: Room): MonthlyCost {
 
   const included = room.included_items ?? [];
   const separate = room.separate_costs ?? {};
+  const missingItems: CostItem[] = [];
   for (const item of COST_ITEMS) {
     if (included.includes(item)) continue; // 관리비에 포함이라 따로 내지 않아요
     const amount = separate[item];
-    if (amount === undefined || amount === null) missing.push(`${MISSING_LABELS[item]} 모름`);
+    if (amount === undefined || amount === null) missingItems.push(item);
     else if (amount > 0) parts.push({ label: COST_ITEM_LABELS[item], amount, needsCheck: false });
     // 0을 적은 항목은 안 내는 것이라 내역에 넣지 않아요.
+  }
+  // 공과금 5개를 하나도 안 적었으면(현장에서 아직 안 들음) 한 줄로, 일부만 빠졌으면 "가스·TV 모름"처럼 묶어요.
+  if (missingItems.length === COST_ITEMS.length) {
+    missing.push("공과금 아직 안 들었어요");
+  } else if (missingItems.length > 0) {
+    missing.push(`${missingItems.map((item) => MISSING_LABELS[item]).join("·")} 모름`);
   }
 
   const total = parts.length > 0 ? parts.reduce((sum, p) => sum + p.amount, 0) : null;
