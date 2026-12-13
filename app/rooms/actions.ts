@@ -2,6 +2,7 @@
 
 // 내 후보 방 화면의 버튼을 누르면 서버에서 실행되는 함수들이에요.
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -34,6 +35,13 @@ import {
   koreaTodayStartIso,
 } from "@/lib/captures";
 import { hasApiKey, readCaptureImage, type CaptureValues } from "@/lib/capture-read";
+import { recordEvent, type EventAction } from "@/lib/events";
+
+// 행동 기록 (S13): 응답을 보낸 뒤에 한 줄을 남겨요. 기다리지 않아서 화면이 느려지지 않고,
+// 기록에 실패해도 원래 기능에는 영향이 없어요.
+function recordAfter(supabase: Awaited<ReturnType<typeof createClient>>, action: EventAction) {
+  after(() => recordEvent(supabase, action));
+}
 
 export type RoomFormState =
   | { status: "idle" }
@@ -89,6 +97,7 @@ export async function createRoom(
   if (error) {
     return { status: "error", message: "저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요.", values };
   }
+  recordAfter(supabase, "room_created");
 
   revalidatePath("/rooms");
   redirect("/rooms");
@@ -242,6 +251,8 @@ export async function finishCaptureUpload(
     return { ok: false, message: text.includes("room_captures_limit") ? CAPTURE_MESSAGES.full : SAVE_FAILED };
   }
 
+  if (isNewRoom) recordAfter(supabase, "room_created");
+
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
   return { ok: true, roomId, captureId: capture.id };
@@ -290,6 +301,8 @@ export async function updateRoom(
   if (!data || data.length === 0) {
     return { status: "error", message: "방을 찾을 수 없어요", values };
   }
+
+  recordAfter(supabase, "room_updated");
 
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
@@ -396,6 +409,8 @@ export async function confirmRoomField(roomId: string, field: string): Promise<C
   if (error) return { ok: false, message: CONFIRM_FAILED };
   if (!data || data.length === 0) return { ok: false, message: "방을 찾을 수 없어요" };
 
+  recordAfter(supabase, "room_updated");
+
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
   return { ok: true };
@@ -413,6 +428,8 @@ export async function confirmAllRoomFields(roomId: string): Promise<ConfirmResul
     .select("id");
   if (error) return { ok: false, message: CONFIRM_FAILED };
   if (!data || data.length === 0) return { ok: false, message: "방을 찾을 수 없어요" };
+
+  recordAfter(supabase, "room_updated");
 
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
@@ -457,6 +474,8 @@ export async function updateCommute(
   if (!data || data.length === 0) {
     return { status: "error", message: "방을 찾을 수 없어요", values };
   }
+
+  recordAfter(supabase, "room_updated");
 
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
@@ -521,6 +540,8 @@ export async function updateFieldCosts(
     return { status: "error", message: "방을 찾을 수 없어요", values };
   }
 
+  recordAfter(supabase, "field_note_written");
+
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
   return { status: "saved", savedAt: Date.now() };
@@ -563,6 +584,8 @@ export async function updateFieldMemo(
   if (!data || data.length === 0) {
     return { status: "error", message: "방을 찾을 수 없어요", values };
   }
+
+  recordAfter(supabase, "field_note_written");
 
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);

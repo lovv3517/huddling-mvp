@@ -21,6 +21,7 @@ import {
   type Room,
 } from "@/lib/rooms";
 import { formatTotal, sortForCompare, type MonthlyCost } from "@/lib/compare";
+import { recordEvent } from "@/lib/events";
 
 const MEMO_PREVIEW = 40; // 현장 메모는 앞 40자만 보여 줘요 (가정)
 
@@ -45,10 +46,11 @@ async function CompareTable() {
   if (!auth?.claims) redirect("/login");
 
   // RLS 때문에 내 방만 읽혀요. 넣은 순서로 읽고, 순서는 아래에서 비용 순으로 다시 정해요.
-  const { data, error } = await supabase
-    .from("rooms")
-    .select(ROOM_COLUMNS)
-    .order("created_at", { ascending: true });
+  // 동시에 "비교 표를 열었어요" 기록(S13)을 한 줄 남겨요. 실패해도 표는 그대로 보여요.
+  const [{ data, error }] = await Promise.all([
+    supabase.from("rooms").select(ROOM_COLUMNS).order("created_at", { ascending: true }),
+    recordEvent(supabase, "compare_opened"),
+  ]);
 
   if (error) {
     return <p role="alert" className="text-sm text-red-600">비교 표를 불러오지 못했어요. 새로 고침해 주세요.</p>;
