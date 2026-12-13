@@ -16,12 +16,14 @@ export type Room = {
   address: string | null;
   source_url: string | null;
   unconfirmed_fields: string[]; // AI가 채워서 '확인 필요'인 칸 이름 (S5)
+  commute_minutes: number | null; // 회사까지 대중교통 시간, 분 (S7)
+  commute_transfers: number | null; // 환승 횟수 (S7)
   created_at: string;
   updated_at: string;
 };
 
 export const ROOM_COLUMNS =
-  "id, name, contract_type, deposit, monthly_rent, maintenance_fee, area_m2, floor, address, source_url, unconfirmed_fields, created_at, updated_at";
+  "id, name, contract_type, deposit, monthly_rent, maintenance_fee, area_m2, floor, address, source_url, unconfirmed_fields, commute_minutes, commute_transfers, created_at, updated_at";
 
 // 폼에 적은 값 그대로 (오류가 나도 지우지 않고 다시 보여 주려고 글자로 둬요)
 export type RoomFormValues = {
@@ -38,7 +40,11 @@ export type RoomFormValues = {
 
 export type RoomFieldErrors = Partial<Record<keyof RoomFormValues, string>>;
 
-export type RoomInput = Omit<Room, "id" | "unconfirmed_fields" | "created_at" | "updated_at">;
+// 출퇴근 칸은 따로 저장해요(S7). 방 정보 고치기 폼에는 들어가지 않아요.
+export type RoomInput = Omit<
+  Room,
+  "id" | "unconfirmed_fields" | "commute_minutes" | "commute_transfers" | "created_at" | "updated_at"
+>;
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -251,4 +257,62 @@ export function remainingUnconfirmed(
   return before.unconfirmed_fields.filter(
     (field) => isAiField(field) && sameValue(before[field], after[field]),
   );
+}
+
+// ---------- 출퇴근 시간 (S7) ----------
+// 교통수단은 대중교통 하나로 정해요. 시간은 사용자가 지도 앱에서 보고 직접 적어요. (decisions 14번)
+export type CommuteFormValues = { commute_minutes: string; commute_transfers: string };
+export type CommuteFieldErrors = Partial<Record<keyof CommuteFormValues, string>>;
+export type CommuteInput = { commute_minutes: number | null; commute_transfers: number | null };
+
+export const COMMUTE_MAX_MINUTES = 1440;
+export const COMMUTE_MAX_TRANSFERS = 20;
+
+export function commuteToFormValues(room: Room): CommuteFormValues {
+  return {
+    commute_minutes: room.commute_minutes?.toString() ?? "",
+    commute_transfers: room.commute_transfers?.toString() ?? "",
+  };
+}
+
+export function readCommuteValues(formData: FormData): CommuteFormValues {
+  return {
+    commute_minutes: String(formData.get("commute_minutes") ?? ""),
+    commute_transfers: String(formData.get("commute_transfers") ?? ""),
+  };
+}
+
+// 0 이상 정수인지 확인해요. 둘 다 비우면 출퇴근 기록을 지워요.
+export function validateCommute(
+  values: CommuteFormValues,
+): { ok: true; input: CommuteInput } | { ok: false; errors: CommuteFieldErrors } {
+  const errors: CommuteFieldErrors = {};
+  const whole = (key: keyof CommuteFormValues, max: number, example: string) => {
+    const text = values[key].replace(/[,\s]/g, "");
+    if (text === "") return null;
+    if (!/^\d+$/.test(text)) {
+      errors[key] = `0 이상 숫자로 적어 주세요. 예) ${example}`;
+      return null;
+    }
+    const n = Number(text);
+    if (n > max) {
+      errors[key] = `${max}까지 적을 수 있어요`;
+      return null;
+    }
+    return n;
+  };
+  const commute_minutes = whole("commute_minutes", COMMUTE_MAX_MINUTES, "35");
+  const commute_transfers = whole("commute_transfers", COMMUTE_MAX_TRANSFERS, "1");
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, input: { commute_minutes, commute_transfers } };
+}
+
+// 35, 1 → "대중교통 35분 · 환승 1번" / 비어 있으면 null
+export function formatCommute(minutes: number | null, transfers: number | null): string | null {
+  if (minutes === null && transfers === null) return null;
+  const parts = ["대중교통"];
+  if (minutes !== null) parts.push(`${minutes}분`);
+  const head = parts.join(" ");
+  if (transfers === null) return head;
+  return `${head} · 환승 ${transfers}번`;
 }

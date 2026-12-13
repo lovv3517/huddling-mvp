@@ -24,6 +24,7 @@ import {
   primaryButtonClass,
   secondaryButtonClass,
 } from "../room-form";
+import { CommuteSection } from "./commute-section";
 
 const initialState: RoomFormState = { status: "idle" };
 
@@ -165,6 +166,9 @@ export function RoomEditor({
           <Row label="주소" value={room.address} {...rowProps("address")} />
           <Row label="원본 링크" value={room.source_url ? <SourceLink url={room.source_url} /> : null} />
         </dl>
+
+        {/* 출퇴근 (S7): 방 정보 고치기와 따로 적고 저장해요. */}
+        <CommuteSection room={room} />
       </div>
     );
   }

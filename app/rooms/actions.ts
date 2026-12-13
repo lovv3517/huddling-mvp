@@ -9,9 +9,13 @@ import {
   ROOM_LIMIT,
   isAiField,
   isRoomId,
+  readCommuteValues,
   readFormValues,
   remainingUnconfirmed,
+  validateCommute,
   validateRoom,
+  type CommuteFieldErrors,
+  type CommuteFormValues,
   type RoomFieldErrors,
   type RoomFormValues,
 } from "@/lib/rooms";
@@ -406,4 +410,48 @@ export async function confirmAllRoomFields(roomId: string): Promise<ConfirmResul
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
   return { ok: true };
+}
+
+// ---------- 출퇴근 시간 적기 (S7) ----------
+// 출퇴근 칸의 "저장하기"가 불러요. 0 이상 숫자인지 확인하고, 내 방일 때만 바뀌어요(RLS).
+export type CommuteFormState =
+  | { status: "idle" }
+  | { status: "saved"; savedAt: number }
+  | {
+      status: "error";
+      message?: string;
+      fieldErrors?: CommuteFieldErrors;
+      values: CommuteFormValues;
+    };
+
+export async function updateCommute(
+  roomId: string,
+  _prev: CommuteFormState,
+  formData: FormData,
+): Promise<CommuteFormState> {
+  const values = readCommuteValues(formData);
+  if (!isRoomId(roomId)) {
+    return { status: "error", message: "방을 찾을 수 없어요", values };
+  }
+  const result = validateCommute(values);
+  if (!result.ok) {
+    return { status: "error", fieldErrors: result.errors, values };
+  }
+
+  const supabase = await requireUser();
+  const { data, error } = await supabase
+    .from("rooms")
+    .update(result.input)
+    .eq("id", roomId)
+    .select("id");
+  if (error) {
+    return { status: "error", message: "저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요.", values };
+  }
+  if (!data || data.length === 0) {
+    return { status: "error", message: "방을 찾을 수 없어요", values };
+  }
+
+  revalidatePath("/rooms");
+  revalidatePath(`/rooms/${roomId}`);
+  return { status: "saved", savedAt: Date.now() };
 }
