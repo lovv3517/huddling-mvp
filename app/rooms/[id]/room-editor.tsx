@@ -26,6 +26,7 @@ import {
 } from "../room-form";
 import { CommuteSection } from "./commute-section";
 import { FieldCostsSection } from "./field-costs-section";
+import { FieldMemoSection } from "./field-memo-section";
 
 const initialState: RoomFormState = { status: "idle" };
 
@@ -175,6 +176,9 @@ export function RoomEditor({
 
         {/* 현장에서 들은 것 (S9): 관리비는 위 '방 정보'와 같은 값이에요. */}
         <FieldCostsSection room={room} />
+
+        {/* 현장 메모 (S10): 채광·소음·수압·곰팡이 태그와 자유 글 */}
+        <FieldMemoSection room={room} />
       </div>
     );
   }

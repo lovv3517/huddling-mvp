@@ -22,12 +22,17 @@ export type Room = {
   separate_costs: Partial<Record<CostItem, number>>; // 따로 내는 항목별 한 달 금액, 만 원 (S9)
   jeonse_monthly_interest: number | null; // 전세 한 달 대출 이자·보험료, 만 원 (S9)
   move_in: string | null; // 입주 가능일 "2027-02-15" 또는 "협의" (S9)
+  tag_light: TagValue | null; // 채광 (S10)
+  tag_noise: TagValue | null; // 소음 (S10)
+  tag_water: TagValue | null; // 수압 (S10)
+  tag_mold: TagValue | null; // 곰팡이 (S10)
+  field_memo: string | null; // 현장 메모 자유 글 (S10)
   created_at: string;
   updated_at: string;
 };
 
 export const ROOM_COLUMNS =
-  "id, name, contract_type, deposit, monthly_rent, maintenance_fee, area_m2, floor, address, source_url, unconfirmed_fields, commute_minutes, commute_transfers, included_items, separate_costs, jeonse_monthly_interest, move_in, created_at, updated_at";
+  "id, name, contract_type, deposit, monthly_rent, maintenance_fee, area_m2, floor, address, source_url, unconfirmed_fields, commute_minutes, commute_transfers, included_items, separate_costs, jeonse_monthly_interest, move_in, tag_light, tag_noise, tag_water, tag_mold, field_memo, created_at, updated_at";
 
 // 폼에 적은 값 그대로 (오류가 나도 지우지 않고 다시 보여 주려고 글자로 둬요)
 export type RoomFormValues = {
@@ -44,7 +49,7 @@ export type RoomFormValues = {
 
 export type RoomFieldErrors = Partial<Record<keyof RoomFormValues, string>>;
 
-// 출퇴근 칸(S7)과 현장 비용 칸(S9)은 따로 저장해요. 방 정보 고치기 폼에는 들어가지 않아요.
+// 출퇴근 칸(S7), 현장 비용 칸(S9), 현장 메모 칸(S10)은 따로 저장해요. 방 정보 고치기 폼에는 들어가지 않아요.
 // (관리비는 두 곳 모두에서 고칠 수 있어요.)
 export type RoomInput = Omit<
   Room,
@@ -56,6 +61,8 @@ export type RoomInput = Omit<
   | "separate_costs"
   | "jeonse_monthly_interest"
   | "move_in"
+  | FieldTag
+  | "field_memo"
   | "created_at"
   | "updated_at"
 >;
@@ -467,4 +474,80 @@ export function formatMoveIn(moveIn: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(moveIn);
   if (!m) return moveIn;
   return `${m[1]}년 ${Number(m[2])}월 ${Number(m[3])}일`;
+}
+
+// ---------- 현장 느낌 메모 (S10, decisions 17번) ----------
+// 태그 4개(채광·소음·수압·곰팡이)마다 좋음 / 보통 / 나쁨 중 하나, 안 눌러도 돼요. 자유 글 한 칸.
+
+export const FIELD_TAGS = ["tag_light", "tag_noise", "tag_water", "tag_mold"] as const;
+export type FieldTag = (typeof FIELD_TAGS)[number];
+
+export const FIELD_TAG_LABELS: Record<FieldTag, string> = {
+  tag_light: "채광",
+  tag_noise: "소음",
+  tag_water: "수압",
+  tag_mold: "곰팡이",
+};
+
+export const TAG_VALUES = ["good", "ok", "bad"] as const;
+export type TagValue = (typeof TAG_VALUES)[number];
+
+export const TAG_VALUE_LABELS: Record<TagValue, string> = {
+  good: "좋음",
+  ok: "보통",
+  bad: "나쁨",
+};
+
+export const FIELD_MEMO_MAX = 1000; // (가정) 메모 길이 제한
+
+export type FieldMemoFormValues = Record<FieldTag, string> & { field_memo: string };
+export type FieldMemoInput = Record<FieldTag, TagValue | null> & { field_memo: string | null };
+
+export function isTagValue(value: string): value is TagValue {
+  return (TAG_VALUES as readonly string[]).includes(value);
+}
+
+export function fieldMemoToFormValues(room: Room): FieldMemoFormValues {
+  return {
+    tag_light: room.tag_light ?? "",
+    tag_noise: room.tag_noise ?? "",
+    tag_water: room.tag_water ?? "",
+    tag_mold: room.tag_mold ?? "",
+    field_memo: room.field_memo ?? "",
+  };
+}
+
+export function readFieldMemoValues(formData: FormData): FieldMemoFormValues {
+  const text = (key: string) => {
+    const v = formData.get(key);
+    return typeof v === "string" ? v : "";
+  };
+  return {
+    tag_light: text("tag_light"),
+    tag_noise: text("tag_noise"),
+    tag_water: text("tag_water"),
+    tag_mold: text("tag_mold"),
+    field_memo: text("field_memo"),
+  };
+}
+
+export function validateFieldMemo(
+  values: FieldMemoFormValues,
+): { ok: true; input: FieldMemoInput } | { ok: false; message: string } {
+  const tags = {} as Record<FieldTag, TagValue | null>;
+  for (const tag of FIELD_TAGS) {
+    const v = values[tag].trim();
+    if (v === "") tags[tag] = null;
+    else if (isTagValue(v)) tags[tag] = v;
+    else return { ok: false, message: `${FIELD_TAG_LABELS[tag]}은 좋음, 보통, 나쁨 중에서 골라 주세요` };
+  }
+  const memo = values.field_memo.trim();
+  if (memo.length > FIELD_MEMO_MAX) {
+    return { ok: false, message: `메모는 ${FIELD_MEMO_MAX.toLocaleString("ko-KR")}자까지 적을 수 있어요` };
+  }
+  return { ok: true, input: { ...tags, field_memo: memo === "" ? null : memo } };
+}
+
+export function fieldMemoEmpty(room: Room): boolean {
+  return FIELD_TAGS.every((tag) => room[tag] === null) && room.field_memo === null;
 }

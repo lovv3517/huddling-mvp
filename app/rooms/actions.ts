@@ -11,15 +11,18 @@ import {
   isRoomId,
   readCommuteValues,
   readFieldCostsValues,
+  readFieldMemoValues,
   readFormValues,
   remainingUnconfirmed,
   validateCommute,
   validateFieldCosts,
+  validateFieldMemo,
   validateRoom,
   type CommuteFieldErrors,
   type CommuteFormValues,
   type FieldCostsFieldErrors,
   type FieldCostsFormValues,
+  type FieldMemoFormValues,
   type RoomFieldErrors,
   type RoomFormValues,
 } from "@/lib/rooms";
@@ -509,6 +512,49 @@ export async function updateFieldCosts(
   const { data, error } = await supabase
     .from("rooms")
     .update(update)
+    .eq("id", roomId)
+    .select("id");
+  if (error) {
+    return { status: "error", message: "저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요.", values };
+  }
+  if (!data || data.length === 0) {
+    return { status: "error", message: "방을 찾을 수 없어요", values };
+  }
+
+  revalidatePath("/rooms");
+  revalidatePath(`/rooms/${roomId}`);
+  return { status: "saved", savedAt: Date.now() };
+}
+
+// ---------- 현장 메모 (S10) ----------
+// 태그 4개(좋음·보통·나쁨 또는 비어 있음)와 자유 글(1,000자까지)을 저장해요.
+// RLS 때문에 남의 방은 고쳐지지 않아요.
+
+export type FieldMemoFormState =
+  | { status: "idle" }
+  | { status: "saved"; savedAt: number }
+  | { status: "error"; message: string; values: FieldMemoFormValues };
+
+export async function updateFieldMemo(
+  roomId: string,
+  _prev: FieldMemoFormState,
+  formData: FormData,
+): Promise<FieldMemoFormState> {
+  const values = readFieldMemoValues(formData);
+  if (!isRoomId(roomId)) {
+    return { status: "error", message: "방을 찾을 수 없어요", values };
+  }
+
+  const supabase = await requireUser();
+
+  const result = validateFieldMemo(values);
+  if (!result.ok) {
+    return { status: "error", message: result.message, values };
+  }
+
+  const { data, error } = await supabase
+    .from("rooms")
+    .update(result.input)
     .eq("id", roomId)
     .select("id");
   if (error) {
