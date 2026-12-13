@@ -15,7 +15,10 @@ function storageMessage(error: { message?: string; statusCode?: string; status?:
   return CAPTURE_MESSAGES.failed;
 }
 
-export function useCaptureUpload(onDone: (roomId: string) => void, roomId?: string) {
+export function useCaptureUpload(
+  onDone: (roomId: string, captureId: string) => void,
+  roomId?: string,
+) {
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -49,7 +52,7 @@ export function useCaptureUpload(onDone: (roomId: string) => void, roomId?: stri
           setError(done.message);
           return;
         }
-        onDone(done.roomId);
+        onDone(done.roomId, done.captureId);
       } catch {
         setError(CAPTURE_MESSAGES.failed);
       }

@@ -7,6 +7,10 @@ import { ROOM_COLUMNS, isRoomId, type Room } from "@/lib/rooms";
 import { CAPTURE_BUCKET, CAPTURE_URL_SECONDS, type Capture } from "@/lib/captures";
 import { RoomEditor } from "./room-editor";
 import { CaptureGallery } from "./capture-gallery";
+import { CaptureReader } from "./capture-reader";
+
+// AI가 캡처를 읽는 데 몇 초~수십 초 걸릴 수 있어서, 이 화면의 서버 함수 시간을 넉넉히 둬요. (S5)
+export const maxDuration = 60;
 
 export default function RoomPage({ params }: PageProps<"/rooms/[id]">) {
   return (
@@ -66,6 +70,7 @@ async function RoomSection({ params }: Pick<PageProps<"/rooms/[id]">, "params">)
   return (
     <RoomEditor
       room={room}
+      readStatus={<CaptureReader roomId={room.id} />}
       captureSection={<CaptureGallery roomId={room.id} captures={captures} />}
     />
   );

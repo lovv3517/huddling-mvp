@@ -6,7 +6,9 @@ import {
   contractLabel,
   formatArea,
   formatMoney,
+  needsCheck,
   roomToFormValues,
+  type AiField,
   type Room,
 } from "@/lib/rooms";
 import { updateRoom, type RoomFormState } from "../actions";
@@ -20,9 +22,11 @@ const initialState: RoomFormState = { status: "idle" };
 
 export function RoomEditor({
   room,
+  readStatus,
   captureSection,
 }: {
   room: Room;
+  readStatus?: React.ReactNode; // AI 캡처 읽기 안내 (S5). 고치는 중에도 같은 자리에 있어서 상태가 이어져요.
   captureSection?: React.ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
@@ -35,7 +39,14 @@ export function RoomEditor({
     initialState,
   );
 
-  if (editing) {
+  return (
+    <div className="flex flex-col gap-6">
+      {readStatus}
+      {editing ? renderEditForm() : renderView()}
+    </div>
+  );
+
+  function renderEditForm() {
     const values = state.status === "error" ? state.values : roomToFormValues(room);
     return (
       <form action={formAction} noValidate className="flex flex-col gap-6">
@@ -57,7 +68,9 @@ export function RoomEditor({
     );
   }
 
-  return (
+  function renderView() {
+    const check = (field: AiField) => needsCheck(room, field);
+    return (
     <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between gap-4">
         <h1 className="min-w-0 break-words text-2xl font-bold">{room.name}</h1>
@@ -75,22 +88,40 @@ export function RoomEditor({
       {captureSection}
 
       <dl className="divide-y divide-black/10 border-y border-black/10 dark:divide-white/15 dark:border-white/15">
-        <Row label="계약 형태" value={contractLabel(room.contract_type)} />
-        <Row label="보증금" value={room.deposit !== null ? formatMoney(room.deposit) : null} />
-        <Row label="월세" value={room.monthly_rent !== null ? formatMoney(room.monthly_rent) : null} />
-        <Row label="전용 면적" value={room.area_m2 !== null ? formatArea(room.area_m2) : null} />
-        <Row label="층" value={room.floor} />
-        <Row label="주소" value={room.address} />
+        <Row label="계약 형태" value={contractLabel(room.contract_type)} unconfirmed={check("contract_type")} />
+        <Row label="보증금" value={room.deposit !== null ? formatMoney(room.deposit) : null} unconfirmed={check("deposit")} />
+        <Row label="월세" value={room.monthly_rent !== null ? formatMoney(room.monthly_rent) : null} unconfirmed={check("monthly_rent")} />
+        <Row label="관리비" value={room.maintenance_fee !== null ? formatMoney(room.maintenance_fee) : null} unconfirmed={check("maintenance_fee")} />
+        <Row label="전용 면적" value={room.area_m2 !== null ? formatArea(room.area_m2) : null} unconfirmed={check("area_m2")} />
+        <Row label="층" value={room.floor} unconfirmed={check("floor")} />
+        <Row label="주소" value={room.address} unconfirmed={check("address")} />
         <Row label="원본 링크" value={room.source_url ? <SourceLink url={room.source_url} /> : null} />
       </dl>
     </div>
-  );
+    );
+  }
 }
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
+// unconfirmed: AI가 캡처에서 읽어 채운 뒤 아직 확인하지 않은 칸이에요. ('확인 필요')
+function Row({
+  label,
+  value,
+  unconfirmed = false,
+}: {
+  label: string;
+  value: React.ReactNode;
+  unconfirmed?: boolean;
+}) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-3.5">
-      <dt className="shrink-0 text-sm opacity-60">{label}</dt>
+      <dt className="flex shrink-0 flex-col items-start gap-1 text-sm">
+        <span className="opacity-60">{label}</span>
+        {unconfirmed && value !== null && (
+          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-400/20 dark:text-amber-200">
+            확인 필요
+          </span>
+        )}
+      </dt>
       <dd className="min-w-0 break-all text-right text-base tabular-nums">
         {value ?? <span className="text-sm opacity-40">아직 안 적었어요</span>}
       </dd>

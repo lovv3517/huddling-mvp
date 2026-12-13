@@ -10,16 +10,18 @@ export type Room = {
   contract_type: ContractType | null;
   deposit: number | null; // 만 원
   monthly_rent: number | null; // 만 원
+  maintenance_fee: number | null; // 관리비, 만 원
   area_m2: number | null; // ㎡
   floor: string | null;
   address: string | null;
   source_url: string | null;
+  unconfirmed_fields: string[]; // AI가 채워서 '확인 필요'인 칸 이름 (S5)
   created_at: string;
   updated_at: string;
 };
 
 export const ROOM_COLUMNS =
-  "id, name, contract_type, deposit, monthly_rent, area_m2, floor, address, source_url, created_at, updated_at";
+  "id, name, contract_type, deposit, monthly_rent, maintenance_fee, area_m2, floor, address, source_url, unconfirmed_fields, created_at, updated_at";
 
 // 폼에 적은 값 그대로 (오류가 나도 지우지 않고 다시 보여 주려고 글자로 둬요)
 export type RoomFormValues = {
@@ -27,6 +29,7 @@ export type RoomFormValues = {
   contract_type: string;
   deposit: string;
   monthly_rent: string;
+  maintenance_fee: string;
   area_m2: string;
   floor: string;
   address: string;
@@ -35,7 +38,7 @@ export type RoomFormValues = {
 
 export type RoomFieldErrors = Partial<Record<keyof RoomFormValues, string>>;
 
-export type RoomInput = Omit<Room, "id" | "created_at" | "updated_at">;
+export type RoomInput = Omit<Room, "id" | "unconfirmed_fields" | "created_at" | "updated_at">;
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,6 +53,7 @@ export function emptyFormValues(): RoomFormValues {
     contract_type: "",
     deposit: "",
     monthly_rent: "",
+    maintenance_fee: "",
     area_m2: "",
     floor: "",
     address: "",
@@ -63,6 +67,7 @@ export function roomToFormValues(room: Room): RoomFormValues {
     contract_type: room.contract_type ?? "",
     deposit: room.deposit?.toString() ?? "",
     monthly_rent: room.monthly_rent?.toString() ?? "",
+    maintenance_fee: room.maintenance_fee?.toString() ?? "",
     area_m2: room.area_m2?.toString() ?? "",
     floor: room.floor ?? "",
     address: room.address ?? "",
@@ -77,6 +82,7 @@ export function readFormValues(formData: FormData): RoomFormValues {
     contract_type: get("contract_type"),
     deposit: get("deposit"),
     monthly_rent: get("monthly_rent"),
+    maintenance_fee: get("maintenance_fee"),
     area_m2: get("area_m2"),
     floor: get("floor"),
     address: get("address"),
@@ -115,7 +121,7 @@ export function validateRoom(
     errors.contract_type = "월세나 전세 중에서 골라 주세요";
   }
 
-  const money = (key: "deposit" | "monthly_rent") => {
+  const money = (key: "deposit" | "monthly_rent" | "maintenance_fee") => {
     const n = parseNumber(values[key]);
     if (n === "invalid" || (n !== null && !Number.isInteger(n))) {
       errors[key] = "만 원 단위 숫자로 적어 주세요. 예) 60";
@@ -129,6 +135,7 @@ export function validateRoom(
   };
   const deposit = money("deposit");
   const monthly_rent = money("monthly_rent");
+  const maintenance_fee = money("maintenance_fee");
 
   let area_m2: number | null = null;
   const area = parseNumber(values.area_m2);
@@ -158,6 +165,7 @@ export function validateRoom(
       contract_type,
       deposit,
       monthly_rent,
+      maintenance_fee,
       area_m2,
       floor,
       address,
@@ -201,4 +209,22 @@ export function listPrice(room: Room): string {
   }
   if (room.monthly_rent !== null) return `월세 ${formatMoney(room.monthly_rent)}`;
   return "월세 미입력";
+}
+
+// ---------- '확인 필요' (S5) ----------
+// AI가 캡처에서 읽어 채우는 칸 7개예요. (decisions 11번)
+export const AI_FIELDS = [
+  "contract_type",
+  "deposit",
+  "monthly_rent",
+  "maintenance_fee",
+  "area_m2",
+  "floor",
+  "address",
+] as const;
+
+export type AiField = (typeof AI_FIELDS)[number];
+
+export function needsCheck(room: Room, field: AiField): boolean {
+  return room.unconfirmed_fields.includes(field);
 }

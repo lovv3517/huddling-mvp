@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import {
+  AI_FIELDS,
   ROOM_LIMIT,
   isRoomId,
   readFormValues,
@@ -12,7 +13,14 @@ import {
   type RoomFieldErrors,
   type RoomFormValues,
 } from "@/lib/rooms";
-import { CAPTURE_BUCKET, CAPTURE_LIMIT, CAPTURE_MESSAGES } from "@/lib/captures";
+import {
+  CAPTURE_BUCKET,
+  CAPTURE_DAILY_LIMIT,
+  CAPTURE_LIMIT,
+  CAPTURE_MESSAGES,
+  koreaTodayStartIso,
+} from "@/lib/captures";
+import { hasApiKey, readCaptureImage, type CaptureValues } from "@/lib/capture-read";
 
 export type RoomFormState =
   | { status: "idle" }
@@ -81,7 +89,9 @@ export type CaptureUploadPlan =
   | { ok: true; roomId: string; path: string }
   | { ok: false; message: string };
 
-export type CaptureDoneResult = { ok: true; roomId: string } | { ok: false; message: string };
+export type CaptureDoneResult =
+  | { ok: true; roomId: string; captureId: string }
+  | { ok: false; message: string };
 
 const SAVE_FAILED = "저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요.";
 
@@ -102,6 +112,14 @@ function isOwnCapturePath(path: string, userId: string, roomId: string) {
 // ① 올릴 자리 정하기. roomId가 없으면 새 방을 만들 자리예요.
 export async function planCaptureUpload(roomId?: string): Promise<CaptureUploadPlan> {
   const { supabase, userId } = await requireUserId();
+
+  // 캡처는 한 사람이 하루(한국 시간) 4장까지 올릴 수 있어요. (decisions 13번) DB도 한 번 더 막아요.
+  const { count: todayCount, error: todayError } = await supabase
+    .from("room_captures")
+    .select("id", { count: "exact", head: true })
+    .gte("created_at", koreaTodayStartIso());
+  if (todayError) return { ok: false, message: CAPTURE_MESSAGES.failed };
+  if ((todayCount ?? 0) >= CAPTURE_DAILY_LIMIT) return { ok: false, message: CAPTURE_MESSAGES.daily };
 
   if (roomId === undefined) {
     // 캡처 1장 = 새 방 1개. 방 20개 한도를 먼저 확인해요. (decisions 10·11번)
@@ -172,6 +190,16 @@ export async function finishCaptureUpload(
     return { ok: false, message: CAPTURE_MESSAGES.failed };
   }
 
+  // 하루 4장 한도를 방을 만들기 전에 한 번 더 확인해요. 캡처 없는 빈 방이 생기지 않게요.
+  const { count: todayCount } = await supabase
+    .from("room_captures")
+    .select("id", { count: "exact", head: true })
+    .gte("created_at", koreaTodayStartIso());
+  if ((todayCount ?? 0) >= CAPTURE_DAILY_LIMIT) {
+    await removeUploaded(supabase, path);
+    return { ok: false, message: CAPTURE_MESSAGES.daily };
+  }
+
   if (isNewRoom) {
     const { count } = await supabase
       .from("rooms")
@@ -189,16 +217,21 @@ export async function finishCaptureUpload(
   }
 
   // 방마다 3장 한도는 DB가 한 번 더 막아요(room_captures_limit).
-  const { error } = await supabase.from("room_captures").insert({ room_id: roomId, storage_path: path });
-  if (error) {
+  const { data: capture, error } = await supabase
+    .from("room_captures")
+    .insert({ room_id: roomId, storage_path: path })
+    .select("id")
+    .single();
+  if (error || !capture) {
     await removeUploaded(supabase, path);
-    const full = error.message.includes("room_captures_limit");
-    return { ok: false, message: full ? CAPTURE_MESSAGES.full : SAVE_FAILED };
+    const text = error?.message ?? "";
+    if (text.includes("captures_daily_limit")) return { ok: false, message: CAPTURE_MESSAGES.daily };
+    return { ok: false, message: text.includes("room_captures_limit") ? CAPTURE_MESSAGES.full : SAVE_FAILED };
   }
 
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
-  return { ok: true, roomId };
+  return { ok: true, roomId, captureId: capture.id };
 }
 
 // 방 고치기: 내 방일 때만 고쳐져요(RLS). 남의 방이면 0줄이 바뀌어요.
@@ -233,4 +266,77 @@ export async function updateRoom(
   revalidatePath("/rooms");
   revalidatePath(`/rooms/${roomId}`);
   return { status: "saved", savedAt: Date.now() };
+}
+
+// ---------- AI가 캡처 읽기 (S5) ----------
+// 캡처를 올린 직후 방 화면이 이 함수를 불러요.
+// 상태: 읽음(채운 칸 이름) / 읽지 못함 / 오늘 한도 넘음 / 오류
+export type CaptureReadState =
+  | { status: "filled"; fields: string[] }
+  | { status: "nothing_new" } // 읽었지만 채울 빈 칸이 없었어요
+  | { status: "unreadable" }
+  | { status: "limit" }
+  | { status: "failed" };
+
+export async function readCaptureFields(roomId: string, captureId: string): Promise<CaptureReadState> {
+  const { supabase } = await requireUserId();
+  if (!isRoomId(roomId) || !isRoomId(captureId)) return { status: "failed" };
+
+  // 내 캡처이고 이 방에 붙은 캡처인지 확인해요(RLS 때문에 남의 캡처는 안 읽혀요).
+  const { data: capture } = await supabase
+    .from("room_captures")
+    .select("storage_path")
+    .eq("id", captureId)
+    .eq("room_id", roomId)
+    .maybeSingle();
+  if (!capture) return { status: "failed" };
+
+  // 서버에 API 키가 없으면 한도를 쓰지 않고 바로 "직접 적어 주세요"로 안내해요.
+  if (!hasApiKey()) {
+    console.error("[capture-read] ANTHROPIC_API_KEY가 없어요");
+    return { status: "failed" };
+  }
+
+  // 하루 4장 한도: 한 줄을 남겨 보고, 5번째면 DB가 거절해요. (decisions 13번)
+  const { error: limitError } = await supabase.from("capture_reads").insert({});
+  if (limitError) {
+    return limitError.message.includes("capture_reads_limit") ? { status: "limit" } : { status: "failed" };
+  }
+
+  const { data: file, error: downloadError } = await supabase.storage
+    .from(CAPTURE_BUCKET)
+    .download(capture.storage_path);
+  if (downloadError || !file) return { status: "failed" };
+
+  const read = await readCaptureImage(await file.arrayBuffer());
+  if (!read.ok) return { status: "failed" };
+  const readFields = Object.keys(read.values) as (keyof CaptureValues)[];
+  if (readFields.length === 0) return { status: "unreadable" };
+
+  // 이미 적혀 있는 칸은 그대로 두고, 빈 칸만 채워요. 채운 칸은 '확인 필요' 목록에 넣어요.
+  const { data: room } = await supabase
+    .from("rooms")
+    .select(AI_FIELDS.join(", ") + ", unconfirmed_fields")
+    .eq("id", roomId)
+    .maybeSingle();
+  if (!room) return { status: "failed" };
+  const current = room as unknown as Record<string, unknown> & { unconfirmed_fields: string[] };
+
+  const update: Record<string, unknown> = {};
+  const filled: string[] = [];
+  for (const field of readFields) {
+    if (current[field] === null) {
+      update[field] = read.values[field];
+      filled.push(field);
+    }
+  }
+  if (filled.length === 0) return { status: "nothing_new" };
+  update.unconfirmed_fields = Array.from(new Set([...current.unconfirmed_fields, ...filled]));
+
+  const { error: updateError } = await supabase.from("rooms").update(update).eq("id", roomId);
+  if (updateError) return { status: "failed" };
+
+  revalidatePath("/rooms");
+  revalidatePath(`/rooms/${roomId}`);
+  return { status: "filled", fields: filled };
 }

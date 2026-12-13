@@ -11,7 +11,11 @@ import { secondaryButtonClass } from "../room-form";
 export function CaptureGallery({ roomId, captures }: { roomId: string; captures: Capture[] }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const { upload, pending, error } = useCaptureUpload(() => router.refresh(), roomId);
+  // 추가한 캡처도 AI가 읽어요. 주소에 ?read=캡처 id 를 붙이면 화면 위쪽에서 읽기 시작해요. (S5)
+  const { upload, pending, error } = useCaptureUpload(
+    (_roomId, captureId) => router.replace(`/rooms/${roomId}?read=${captureId}`, { scroll: false }),
+    roomId,
+  );
   const full = captures.length >= CAPTURE_LIMIT;
 
   return (

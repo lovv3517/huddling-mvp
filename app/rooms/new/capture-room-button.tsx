@@ -11,8 +11,9 @@ import { primaryButtonClass } from "../room-form";
 export function CaptureRoomButton() {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
-  const { upload, pending, error } = useCaptureUpload((roomId) => {
-    router.push(`/rooms/${roomId}`);
+  // 다 올라가면 방 화면을 열고, 그 화면에서 AI가 캡처를 읽기 시작해요(?read=캡처 id). (S5)
+  const { upload, pending, error } = useCaptureUpload((roomId, captureId) => {
+    router.push(`/rooms/${roomId}?read=${captureId}`);
   });
 
   return (

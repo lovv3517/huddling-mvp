@@ -70,6 +70,7 @@ export function RoomFields({ values, fieldErrors = {}, message }: Props) {
       <div className="grid grid-cols-2 gap-3">
         <UnitField id="deposit" label="보증금" unit="만 원" value={values.deposit} error={fieldErrors.deposit} inputMode="numeric" placeholder="1000" />
         <UnitField id="monthly_rent" label="월세" unit="만 원" value={values.monthly_rent} error={fieldErrors.monthly_rent} inputMode="numeric" placeholder="60" />
+        <UnitField id="maintenance_fee" label="관리비" unit="만 원" value={values.maintenance_fee} error={fieldErrors.maintenance_fee} inputMode="numeric" placeholder="7" />
         <UnitField id="area_m2" label="전용 면적" unit="㎡" value={values.area_m2} error={fieldErrors.area_m2} inputMode="decimal" placeholder="23" />
         <Field id="floor" label="층" error={fieldErrors.floor}>
           <input id="floor" name="floor" type="text" defaultValue={values.floor} placeholder="3층" maxLength={30} className={inputClass} />
