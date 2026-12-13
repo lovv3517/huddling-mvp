@@ -1,11 +1,11 @@
-// 설정 화면이에요. 지금은 회사 주소 하나만 있어요. (S2)
-// 계정 삭제(S14)는 나중에 이 화면에 붙여요.
+// 설정 화면이에요. 회사 주소(S2)와 계정 삭제(S14)가 있어요.
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/profile";
 import { WorkAddressForm } from "./work-address-form";
+import { DeleteAccountSection } from "./delete-account-section";
 
 export default function SettingsPage() {
   return (
@@ -23,6 +23,18 @@ export default function SettingsPage() {
         </h2>
         <Suspense fallback={<p className="text-sm opacity-60">불러오는 중…</p>}>
           <WorkAddress />
+        </Suspense>
+      </section>
+      <section
+        aria-labelledby="delete-account-heading"
+        className="flex flex-col gap-3 border-t border-black/10 pt-6 dark:border-white/15"
+      >
+        <h2 id="delete-account-heading" className="text-base font-semibold">
+          계정 삭제
+        </h2>
+        <p className="text-sm leading-6 opacity-70">이사를 마쳤다면 계정과 모든 기록을 지울 수 있어요.</p>
+        <Suspense fallback={<p className="text-sm opacity-60">불러오는 중…</p>}>
+          <DeleteAccount />
         </Suspense>
       </section>
     </main>
@@ -50,4 +62,14 @@ async function WorkAddress() {
   }
 
   return <WorkAddressForm address={data?.work_address ?? null} />;
+}
+
+async function DeleteAccount() {
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getClaims();
+  const email = auth?.claims?.email;
+  if (!auth?.claims) redirect("/login");
+  // 이메일이 없는 계정은 없지만, 혹시 없으면 버튼을 보여 주지 않아요.
+  if (!email) return null;
+  return <DeleteAccountSection email={email} />;
 }
