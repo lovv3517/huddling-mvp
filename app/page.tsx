@@ -4,13 +4,13 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 
 const buttonClass =
-  "flex h-12 items-center justify-center rounded-lg bg-foreground px-6 text-base font-semibold text-background sm:w-fit";
+  "btn btn-primary sm:w-fit";
 
 export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-5 py-12">
-      <h1 className="text-3xl font-bold leading-tight">자취방 비교 노트</h1>
-      <p className="text-base leading-7 opacity-80">
+      <h1 className="text-2xl leading-[1.3] font-bold">자취방 비교 노트</h1>
+      <p className="text-muted">
         보러 다니는 후보 방의 월세, 관리비, 출퇴근 시간, 현장 메모를 한 곳에
         적고, 한 달 실제 비용을 한 표에서 나란히 비교해요.
       </p>

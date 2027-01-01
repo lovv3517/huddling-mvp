@@ -20,7 +20,7 @@ export function NewRoomForm() {
         message={state.status === "error" ? state.message : undefined}
       />
       <button type="submit" disabled={pending} className={primaryButtonClass}>
-        {pending ? "저장하는 중…" : "저장하기"}
+        {pending ? "저장하는 중…" : "저장"}
       </button>
     </form>
   );

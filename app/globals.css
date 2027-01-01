@@ -1,26 +1,203 @@
 @import "tailwindcss";
 
+/* 밝은 화면 하나만 써요. dark: 로 시작하는 옛 스타일이 기기의 어두운 모드에서 켜지지 않게 막아요. (docs/design.md) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* 색과 모양 값은 docs/design.md의 '토큰'과 같아요. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #f6f7f8;
+  --foreground: #1a1d21;
+  color-scheme: light;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-muted: #5c636b;
+  --color-surface: #fbfcfd;
+  --color-error: #b3261e;
+  --font-sans: "Pretendard Variable", system-ui, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  word-break: keep-all; /* 낱말 가운데에서 줄이 바뀌지 않게 해요 */
+}
+
+@layer components {
+  /* 카드: 흰색에 가까운 면 + 흰 테두리 + 넓고 흐린 그림자. 안에 구분선은 긋지 않아요. */
+  .card {
+    padding: 24px;
+    border: 2px solid #ffffff;
+    border-radius: 28px;
+    background: var(--color-surface);
+    box-shadow: 0 16px 40px rgb(26 29 33 / 0.07);
+  }
+
+  /* 버튼 */
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0 24px;
+    border: 2px solid transparent;
+    border-radius: 999px;
+    color: var(--foreground);
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+  }
+  /* 핵심·보조 버튼의 테두리 그라데이션은 대각선(왼쪽 위 → 오른쪽 아래)이에요. */
+  .btn-primary {
+    background:
+      radial-gradient(ellipse 58% 130% at 50% 50%, #4dc4ff 0%, #8ad4fa 50%, #cdeafa 100%) padding-box,
+      linear-gradient(to bottom right, #6fd3ff 12%, #ffffff 36%, #ffffff 64%, #7accff 88%) border-box;
+  }
+  .btn-secondary {
+    background:
+      radial-gradient(ellipse 58% 130% at 50% 50%, #ffffff 0%, #fbfcfd 50%, #e9edf1 100%) padding-box,
+      linear-gradient(to bottom right, #e1e6eb 12%, #ffffff 36%, #ffffff 64%, #d3d9df 88%) border-box;
+  }
+  .btn-danger {
+    background: var(--color-error);
+    color: #ffffff;
+  }
+  .btn-small {
+    min-height: 44px;
+    padding: 0 12px;
+  }
+  /* 글자 버튼("수정"): 누르는 범위는 44px이고, 글자 끝을 카드 안쪽 끝에 맞춰요. */
+  .btn-text {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    margin-right: -12px;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: var(--color-muted);
+    font-weight: 500;
+  }
+  .btn:active:not(:disabled) {
+    filter: brightness(0.95);
+  }
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  /* 고르는 버튼(라인형): 누르는 button이나, 안에 라디오·체크박스가 든 label에 써요. 고르면 대각선 그라데이션 테두리예요. */
+  .choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    border: 1px solid #dfe4e9;
+    border-radius: 999px;
+    background: #ffffff;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .choice[aria-pressed="true"],
+  .choice:has(:checked) {
+    border: 2px solid transparent;
+    background:
+      linear-gradient(#ffffff, #ffffff) padding-box,
+      linear-gradient(to bottom right, #35b0f3 12%, #a9dcf8 40%, #a9dcf8 60%, #35b0f3 88%) border-box;
+    font-weight: 600;
+  }
+
+  .btn:focus-visible,
+  .choice:focus-visible,
+  .choice:has(:focus-visible) {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+
+  /* 입력 칸 */
+  .input {
+    width: 100%;
+    height: 52px;
+    padding: 0 16px;
+    border: 1px solid rgb(0 0 0 / 0.06);
+    border-radius: 16px;
+    background: #ffffff;
+    font-size: 16px;
+    outline: none;
+  }
+  .input::placeholder {
+    color: #7a828a;
+  }
+  /* 누르면 1.5px 하늘색 선이 대각선 그라데이션으로 생겨요. 가운데도 선이 보이도록 주색 하늘까지만 옅어져요.
+     두꺼워진 0.5px은 바깥으로 나가서, 안의 글자와 다른 칸은 움직이지 않아요. */
+  .input:focus {
+    width: calc(100% + 1px);
+    height: 53px;
+    margin: -0.5px;
+    border-width: 1.5px;
+    border-color: transparent;
+    background:
+      linear-gradient(#ffffff, #ffffff) padding-box,
+      linear-gradient(to bottom right, #35b0f3 12%, #8ad4fa 40%, #8ad4fa 60%, #35b0f3 88%) border-box;
+  }
+  .input[aria-invalid="true"] {
+    border-color: var(--color-error);
+  }
+
+  /* 배지: --tone 하나로 바탕과 테두리를 만들어요. */
+  .badge {
+    flex: none;
+    padding: 2px 8px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background:
+      radial-gradient(ellipse 58% 130% at 50% 50%, var(--tone) 0%, var(--tone) 35%, color-mix(in srgb, var(--tone) 50%, #ffffff) 100%) padding-box,
+      linear-gradient(to bottom, var(--badge-edge, color-mix(in srgb, var(--tone) 90%, #000000)) 12%, var(--badge-edge-side, #ffffff) 36%, var(--badge-edge-side, #ffffff) 64%, var(--badge-edge, color-mix(in srgb, var(--tone) 86%, #000000)) 88%) border-box;
+    color: var(--foreground);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 21px;
+    white-space: nowrap;
+  }
+  /* '확인 필요'만 테두리가 진한 빨간 톤이에요. 위아래는 --badge-edge, 양옆은 --badge-edge-side. */
+  .badge-check {
+    --tone: #ffd0da;
+    --badge-edge: #e0566f;
+    --badge-edge-side: #f0a3b1;
+  }
+  .badge-monthly {
+    --tone: #f8edb0;
+  }
+  .badge-jeonse {
+    --tone: #cdefe3;
+  }
+
+  /* 결과 알림: 아래에 떠서 3초 뒤 사라져요. */
+  .toast {
+    position: fixed;
+    inset: auto 20px calc(24px + env(safe-area-inset-bottom));
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 360px;
+    min-height: 52px;
+    margin: 0 auto;
+    border-radius: 16px;
+    background: var(--foreground);
+    color: #ffffff;
+    pointer-events: none;
+    animation: toast-out 200ms linear 3s forwards;
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
 }

@@ -26,11 +26,11 @@ export function DeleteRoomSection({ roomId, roomName }: { roomId: string; roomNa
 
   if (!asking) {
     return (
-      <section className="flex flex-col gap-2 border-t border-black/10 pt-6 dark:border-white/15">
+      <section className="mt-6 flex flex-col">
         <button
           type="button"
           onClick={() => setAsking(true)}
-          className={`${secondaryButtonClass} h-11 text-sm text-red-700 dark:text-red-400`}
+          className={`${secondaryButtonClass} text-error`}
         >
           방 지우기
         </button>
@@ -43,16 +43,16 @@ export function DeleteRoomSection({ roomId, roomName }: { roomId: string; roomNa
       role="alertdialog"
       aria-labelledby="delete-room-title"
       aria-describedby="delete-room-desc"
-      className="flex flex-col gap-3 rounded-xl border border-red-300 bg-red-50 p-4 dark:border-red-400/40 dark:bg-red-400/10"
+      className="card mt-6 flex flex-col gap-3"
     >
-      <p id="delete-room-title" className="text-base font-semibold">
+      <p id="delete-room-title" className="text-lg font-semibold">
         정말 지울까요? 되돌릴 수 없어요
       </p>
-      <p id="delete-room-desc" className="text-sm leading-6 opacity-80">
+      <p id="delete-room-desc" className="text-muted">
         &lsquo;{roomName}&rsquo;의 정보와 메모, 올린 캡처가 모두 지워져요.
       </p>
       {state.status === "error" && !pending && (
-        <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+        <p role="alert" className="font-medium text-error">
           {state.message}
         </p>
       )}
@@ -61,14 +61,14 @@ export function DeleteRoomSection({ roomId, roomName }: { roomId: string; roomNa
           type="button"
           onClick={() => setAsking(false)}
           disabled={pending}
-          className={`${secondaryButtonClass} h-11 flex-1 bg-background text-sm disabled:opacity-40`}
+          className={`${secondaryButtonClass} flex-1`}
         >
-          그만두기
+          취소
         </button>
         <button
           type="submit"
           disabled={pending}
-          className="flex h-11 flex-1 items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white disabled:opacity-60"
+          className="btn btn-danger flex-1"
         >
           {pending ? "지우는 중…" : "지우기"}
         </button>

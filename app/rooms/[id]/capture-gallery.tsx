@@ -19,18 +19,18 @@ export function CaptureGallery({ roomId, captures }: { roomId: string; captures:
   const full = captures.length >= CAPTURE_LIMIT;
 
   return (
-    <section aria-labelledby="captures-title" className="flex flex-col gap-3">
+    <section aria-labelledby="captures-title" className="card flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="captures-title" className="text-base font-semibold">
+        <h2 id="captures-title" className="text-lg font-semibold">
           캡처
         </h2>
-        <p className="text-sm tabular-nums opacity-60">
+        <p className="text-muted tabular-nums">
           {captures.length} / {CAPTURE_LIMIT}장
         </p>
       </div>
 
       {captures.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-black/15 p-6 text-center text-sm opacity-70 dark:border-white/20">
+        <p className="text-muted">
           아직 캡처가 없어요
         </p>
       ) : (
@@ -42,7 +42,7 @@ export function CaptureGallery({ roomId, captures }: { roomId: string; captures:
                   href={capture.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="block aspect-[3/5] overflow-hidden rounded-lg border border-black/10 bg-black/5 dark:border-white/15 dark:bg-white/5"
+                  className="block aspect-[3/5] overflow-hidden rounded-2xl bg-black/4"
                 >
                   {/* 잠깐만 열리는 주소(서명된 주소)라서 Next 이미지 최적화를 거치지 않아요. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -53,7 +53,7 @@ export function CaptureGallery({ roomId, captures }: { roomId: string; captures:
                   />
                 </a>
               ) : (
-                <div className="flex aspect-[3/5] items-center justify-center rounded-lg border border-dashed border-black/15 p-2 text-center text-xs opacity-60 dark:border-white/20">
+                <div className="flex aspect-[3/5] items-center justify-center rounded-2xl bg-black/4 p-2 text-center text-sm text-muted">
                   불러오지 못했어요
                 </div>
               )}
@@ -79,15 +79,15 @@ export function CaptureGallery({ roomId, captures }: { roomId: string; captures:
         type="button"
         disabled={full || pending}
         onClick={() => inputRef.current?.click()}
-        className={`${secondaryButtonClass} disabled:opacity-40`}
+        className={secondaryButtonClass}
       >
         {pending ? "올리는 중…" : "캡처 추가"}
       </button>
       {full && !error && (
-        <p className="text-sm opacity-70">캡처는 방마다 {CAPTURE_LIMIT}장까지 올릴 수 있어요</p>
+        <p className="text-muted">캡처는 방마다 {CAPTURE_LIMIT}장까지 올릴 수 있어요</p>
       )}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-error">
           {error}
         </p>
       )}

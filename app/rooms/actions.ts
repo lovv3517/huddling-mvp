@@ -437,7 +437,7 @@ export async function confirmAllRoomFields(roomId: string): Promise<ConfirmResul
 }
 
 // ---------- 출퇴근 시간 적기 (S7) ----------
-// 출퇴근 칸의 "저장하기"가 불러요. 0 이상 숫자인지 확인하고, 내 방일 때만 바뀌어요(RLS).
+// 출퇴근 칸의 "저장"이 불러요. 0 이상 숫자인지 확인하고, 내 방일 때만 바뀌어요(RLS).
 export type CommuteFormState =
   | { status: "idle" }
   | { status: "saved"; savedAt: number }
@@ -483,7 +483,7 @@ export async function updateCommute(
 }
 
 // ---------- 현장에서 관리비와 포함 항목 적기 (S9) ----------
-// "현장에서 들은 것" 칸의 "저장하기"가 불러요. 금액이 0 이상 숫자인지 확인하고, 내 방일 때만 바뀌어요(RLS).
+// "현장에서 들은 것" 칸의 "저장"이 불러요. 금액이 0 이상 숫자인지 확인하고, 내 방일 때만 바뀌어요(RLS).
 export type FieldCostsFormState =
   | { status: "idle" }
   | { status: "saved"; savedAt: number }

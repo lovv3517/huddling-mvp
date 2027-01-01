@@ -1,16 +1,16 @@
 "use client";
 
-// 방 넣기·고치기에서 같이 쓰는 입력 칸이에요.
-import type { RoomFieldErrors, RoomFormValues } from "@/lib/rooms";
+// 방 넣기·수정에서 같이 쓰는 입력 칸이에요.
+import { CheckBadge } from "@/app/badges";
+import { BuildingIcon } from "@/app/building-icon";
+import { BUILDING_TYPES, BUILDING_TYPE_LABELS, type RoomFieldErrors, type RoomFormValues } from "@/lib/rooms";
 
-export const inputClass =
-  "h-12 w-full rounded-lg border border-black/15 bg-transparent px-3 text-base outline-none focus:border-foreground aria-invalid:border-red-600 dark:border-white/20";
-
-export const primaryButtonClass =
-  "flex h-12 items-center justify-center rounded-lg bg-foreground px-6 text-base font-semibold text-background disabled:opacity-40";
-
-export const secondaryButtonClass =
-  "flex h-12 items-center justify-center rounded-lg border border-black/15 px-6 text-base font-medium dark:border-white/20";
+// 모양은 app/globals.css에 있어요. (docs/design.md)
+export const inputClass = "input";
+export const primaryButtonClass = "btn btn-primary";
+export const secondaryButtonClass = "btn btn-secondary";
+export const smallButtonClass = "btn btn-secondary btn-small shrink-0";
+export const textButtonClass = "btn btn-text";
 
 type Props = {
   values: RoomFormValues;
@@ -39,7 +39,31 @@ export function RoomFields({ values, fieldErrors = {}, message, unconfirmed = []
       </Field>
 
       <fieldset>
-        <legend className="mb-2 flex items-center gap-2 text-sm font-medium">
+        <legend className="mb-2 font-medium">건물 종류</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {BUILDING_TYPES.map((type) => (
+            <label key={type} className={`choice ${type === "other" ? "col-span-2" : "gap-1.5"}`}>
+              <input
+                type="radio"
+                name="building_type"
+                value={type}
+                defaultChecked={values.building_type === type}
+                className="sr-only"
+              />
+              <BuildingIcon type={type} size={24} />
+              {BUILDING_TYPE_LABELS[type]}
+            </label>
+          ))}
+        </div>
+        {fieldErrors.building_type && (
+          <p role="alert" className="mt-2 text-sm text-error">
+            {fieldErrors.building_type}
+          </p>
+        )}
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-2 flex items-center gap-2 font-medium">
           계약 형태
           {flag("contract_type") && <CheckBadge />}
         </legend>
@@ -52,7 +76,7 @@ export function RoomFields({ values, fieldErrors = {}, message, unconfirmed = []
           ).map(([value, label]) => (
             <label
               key={value}
-              className="flex h-12 cursor-pointer items-center justify-center rounded-lg border border-black/15 text-base has-checked:border-foreground has-checked:bg-foreground has-checked:font-semibold has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 dark:border-white/20"
+              className="choice"
             >
               <input
                 type="radio"
@@ -66,7 +90,7 @@ export function RoomFields({ values, fieldErrors = {}, message, unconfirmed = []
           ))}
         </div>
         {fieldErrors.contract_type && (
-          <p role="alert" className="mt-2 text-sm text-red-600">
+          <p role="alert" className="mt-2 text-sm text-error">
             {fieldErrors.contract_type}
           </p>
         )}
@@ -96,20 +120,11 @@ export function RoomFields({ values, fieldErrors = {}, message, unconfirmed = []
       </Field>
 
       {message && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-error">
           {message}
         </p>
       )}
     </div>
-  );
-}
-
-// AI가 채워서 아직 확인하지 않은 칸 표시 (S6)
-function CheckBadge() {
-  return (
-    <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-semibold text-amber-950 dark:bg-amber-400/30 dark:text-amber-100">
-      확인 필요
-    </span>
   );
 }
 
@@ -130,14 +145,14 @@ function Field({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <label htmlFor={id} className="flex items-center gap-2 text-sm font-medium">
+      <label htmlFor={id} className="flex items-center gap-2 font-medium">
         {label}
         {flagged && <CheckBadge />}
       </label>
       {children}
-      {hint && !error && <p className="text-xs opacity-60">{hint}</p>}
+      {hint && !error && <p className="text-sm text-muted">{hint}</p>}
       {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-red-600">
+        <p id={`${id}-error`} role="alert" className="text-sm text-error">
           {error}
         </p>
       )}
@@ -177,9 +192,9 @@ function UnitField({
           autoComplete="off"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className={`${inputClass} pr-14 text-right tabular-nums`}
+          className={`${inputClass} pr-16 text-right tabular-nums`}
         />
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm opacity-60">
+        <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-muted">
           {unit}
         </span>
       </div>

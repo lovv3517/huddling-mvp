@@ -15,10 +15,10 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
 
   if (state.status === "sent") {
     return (
-      <div className="rounded-xl border border-black/10 p-5 dark:border-white/15">
+      <div className="card">
         <p className="text-lg font-semibold">메일을 보냈어요</p>
-        <p className="mt-2 text-sm leading-6 opacity-80">
-          <span className="font-medium">{state.email}</span> 메일함에서
+        <p className="mt-2 text-muted">
+          <span className="font-medium wrap-anywhere text-foreground">{state.email}</span> 메일함에서
           로그인 링크를 눌러 주세요. 메일이 안 보이면 스팸함도 확인해 주세요.
         </p>
       </div>
@@ -33,8 +33,8 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
         : null;
 
   return (
-    <form action={formAction} className="flex flex-col gap-3" noValidate>
-      <label htmlFor="email" className="text-sm font-medium">
+    <form action={formAction} className="card flex flex-col gap-3" noValidate>
+      <label htmlFor="email" className="font-medium">
         이메일
       </label>
       <input
@@ -48,17 +48,17 @@ export function LoginForm({ linkError }: { linkError: boolean }) {
         defaultValue={state.status === "error" ? state.email : ""}
         aria-invalid={message ? true : undefined}
         aria-describedby={message ? "login-error" : undefined}
-        className="h-12 rounded-lg border border-black/15 bg-transparent px-3 text-base outline-none focus:border-black dark:border-white/20 dark:focus:border-white"
+        className="input"
       />
       {message && (
-        <p id="login-error" role="alert" className="text-sm text-red-600">
+        <p id="login-error" role="alert" className="text-error">
           {message}
         </p>
       )}
       <button
         type="submit"
         disabled={pending}
-        className="h-12 rounded-lg bg-foreground text-base font-semibold text-background disabled:opacity-50"
+        className="btn btn-primary mt-1"
       >
         {pending ? "보내는 중…" : "로그인 링크 받기"}
       </button>

@@ -32,7 +32,7 @@ export function DeleteAccountSection({ email }: { email: string }) {
       <button
         type="button"
         onClick={() => setAsking(true)}
-        className={`${secondaryButtonClass} h-11 text-sm text-red-700 sm:w-fit dark:text-red-400`}
+        className={`${secondaryButtonClass} text-error`}
       >
         계정 삭제
       </button>
@@ -44,19 +44,19 @@ export function DeleteAccountSection({ email }: { email: string }) {
       role="alertdialog"
       aria-labelledby="delete-account-title"
       aria-describedby="delete-account-desc"
-      className="flex flex-col gap-3 rounded-xl border border-red-300 bg-red-50 p-4 dark:border-red-400/40 dark:bg-red-400/10"
+      className="flex flex-col gap-3"
     >
-      <p id="delete-account-title" className="text-base font-semibold">
+      <p id="delete-account-title" className="font-semibold">
         모든 기록이 지워지고 되돌릴 수 없어요
       </p>
-      <div id="delete-account-desc" className="flex flex-col gap-1 text-sm leading-6 opacity-80">
+      <div id="delete-account-desc" className="flex flex-col gap-1 text-muted">
         <p>
-          <span className="font-semibold break-all">{email}</span> 계정을 지워요.
+          <span className="font-semibold break-all text-foreground">{email}</span> 계정을 지워요.
         </p>
         <p>후보 방, 메모, 올린 캡처, 회사 주소, 사용 기록이 모두 사라져요. 지운 뒤에는 다시 살릴 수 없어요.</p>
       </div>
       <form action={formAction} className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2">
           <span>지우려면 위 이메일을 그대로 적어 주세요</span>
           <input
             name="confirm_email"
@@ -66,11 +66,11 @@ export function DeleteAccountSection({ email }: { email: string }) {
             onChange={(event) => setTyped(event.target.value)}
             placeholder="이메일"
             disabled={pending}
-            className={`${inputClass} bg-background`}
+            className={inputClass}
           />
         </label>
         {state.status === "error" && !pending && (
-          <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+          <p role="alert" className="font-medium text-error">
             {state.message}
           </p>
         )}
@@ -82,14 +82,14 @@ export function DeleteAccountSection({ email }: { email: string }) {
               setTyped("");
             }}
             disabled={pending}
-            className={`${secondaryButtonClass} h-11 flex-1 bg-background text-sm disabled:opacity-40`}
+            className={`${secondaryButtonClass} flex-1 px-3`}
           >
-            그만두기
+            취소
           </button>
           <button
             type="submit"
             disabled={!matches || pending}
-            className="flex h-11 flex-1 items-center justify-center rounded-lg bg-red-600 px-4 text-sm font-semibold text-white disabled:opacity-40"
+            className="btn btn-danger flex-1 px-3"
           >
             {pending ? "지우는 중…" : "영원히 지우기"}
           </button>

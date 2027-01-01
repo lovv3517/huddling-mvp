@@ -4,9 +4,26 @@ export const ROOM_LIMIT = 20; // 한 사람당 넣을 수 있는 방 개수 (dec
 
 export type ContractType = "monthly" | "jeonse";
 
+// 건물 종류. 고르는 버튼과 아이콘은 이 순서와 이름을 써요. 안 골라도 저장돼요.
+export const BUILDING_TYPES = ["villa", "officetel", "apartment", "house", "other"] as const;
+export type BuildingType = (typeof BUILDING_TYPES)[number];
+
+export const BUILDING_TYPE_LABELS: Record<BuildingType, string> = {
+  villa: "빌라",
+  officetel: "오피스텔",
+  apartment: "아파트",
+  house: "주택",
+  other: "기타",
+};
+
+export function isBuildingType(value: string): value is BuildingType {
+  return (BUILDING_TYPES as readonly string[]).includes(value);
+}
+
 export type Room = {
   id: string;
   name: string;
+  building_type: BuildingType | null;
   contract_type: ContractType | null;
   deposit: number | null; // 만 원
   monthly_rent: number | null; // 만 원
@@ -32,11 +49,12 @@ export type Room = {
 };
 
 export const ROOM_COLUMNS =
-  "id, name, contract_type, deposit, monthly_rent, maintenance_fee, area_m2, floor, address, source_url, unconfirmed_fields, commute_minutes, commute_transfers, included_items, separate_costs, jeonse_monthly_interest, move_in, tag_light, tag_noise, tag_water, tag_mold, field_memo, created_at, updated_at";
+  "id, name, building_type, contract_type, deposit, monthly_rent, maintenance_fee, area_m2, floor, address, source_url, unconfirmed_fields, commute_minutes, commute_transfers, included_items, separate_costs, jeonse_monthly_interest, move_in, tag_light, tag_noise, tag_water, tag_mold, field_memo, created_at, updated_at";
 
 // 폼에 적은 값 그대로 (오류가 나도 지우지 않고 다시 보여 주려고 글자로 둬요)
 export type RoomFormValues = {
   name: string;
+  building_type: string;
   contract_type: string;
   deposit: string;
   monthly_rent: string;
@@ -77,6 +95,7 @@ export function isRoomId(value: string) {
 export function emptyFormValues(): RoomFormValues {
   return {
     name: "",
+    building_type: "",
     contract_type: "",
     deposit: "",
     monthly_rent: "",
@@ -91,6 +110,7 @@ export function emptyFormValues(): RoomFormValues {
 export function roomToFormValues(room: Room): RoomFormValues {
   return {
     name: room.name,
+    building_type: room.building_type ?? "",
     contract_type: room.contract_type ?? "",
     deposit: room.deposit?.toString() ?? "",
     monthly_rent: room.monthly_rent?.toString() ?? "",
@@ -106,6 +126,7 @@ export function readFormValues(formData: FormData): RoomFormValues {
   const get = (key: keyof RoomFormValues) => String(formData.get(key) ?? "");
   return {
     name: get("name"),
+    building_type: get("building_type"),
     contract_type: get("contract_type"),
     deposit: get("deposit"),
     monthly_rent: get("monthly_rent"),
@@ -140,6 +161,10 @@ export function validateRoom(
   const name = values.name.trim();
   if (name === "") errors.name = "방 이름을 적어 주세요";
   else if (name.length > 100) errors.name = "방 이름은 100자까지 적을 수 있어요";
+
+  let building_type: BuildingType | null = null;
+  if (isBuildingType(values.building_type)) building_type = values.building_type;
+  else if (values.building_type !== "") errors.building_type = "건물 종류를 다시 골라 주세요";
 
   let contract_type: ContractType | null = null;
   if (values.contract_type === "monthly" || values.contract_type === "jeonse") {
@@ -189,6 +214,7 @@ export function validateRoom(
     ok: true,
     input: {
       name,
+      building_type,
       contract_type,
       deposit,
       monthly_rent,
@@ -217,10 +243,10 @@ export function formatMoney(manwon: number): string {
 
 const M2_PER_PYEONG = 3.3058;
 
-// 23 → "23㎡ · 약 7평"
+// 23 → "23㎡ (약 7평)"
 export function formatArea(m2: number): string {
   const pyeong = Math.round(m2 / M2_PER_PYEONG);
-  return `${Number(m2).toLocaleString("ko-KR")}㎡ · 약 ${pyeong}평`;
+  return `${Number(m2).toLocaleString("ko-KR")}㎡ (약 ${pyeong}평)`;
 }
 
 export function contractLabel(type: ContractType | null): string | null {

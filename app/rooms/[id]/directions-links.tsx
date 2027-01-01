@@ -5,9 +5,10 @@
 // 주소는 지도에 직접 적어야 해서, 방 주소와 회사 주소를 보여 주고 '복사' 버튼을 둬요.
 // 버튼은 주소가 없어도 늘 눌려요. 없는 주소만 "주소를 적어 주세요"로 알려 줘요.
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { MAP_LINKS } from "@/lib/directions";
-import { secondaryButtonClass } from "../room-form";
+import { smallButtonClass } from "../room-form";
 
 export function DirectionsLinks({
   roomAddress,
@@ -17,19 +18,19 @@ export function DirectionsLinks({
   workAddress: string | null;
 }) {
   return (
-    <div className="flex flex-col gap-3 border-t border-black/10 pt-3 dark:border-white/15">
-      <p className="text-sm font-medium">지도에서 길찾기 열기</p>
-      <dl className="flex flex-col gap-2 text-sm">
+    <div className="mt-4 flex flex-col gap-3">
+      <p className="font-medium">지도에서 길찾기 열기</p>
+      <dl className="flex flex-col gap-3">
         <AddressRow
           label="출발 (방)"
           address={roomAddress}
-          missing={<span className="opacity-70">방 주소를 적어 주세요. 위 &apos;고치기&apos;에서 적을 수 있어요.</span>}
+          missing={<span className="text-muted">방 주소를 적어 주세요. 방 정보의 &apos;수정&apos;에서 적을 수 있어요.</span>}
         />
         <AddressRow
           label="도착 (회사)"
           address={workAddress}
           missing={
-            <span className="opacity-70">
+            <span className="text-muted">
               회사 주소를 적어 주세요.{" "}
               <Link href="/settings" className="underline underline-offset-4">
                 회사 주소 적기
@@ -45,13 +46,15 @@ export function DirectionsLinks({
             href={map.url}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${secondaryButtonClass} h-11 px-3 text-sm`}
+            className={`${smallButtonClass} gap-1.5`}
           >
+            {/* 바로 옆에 이름이 있어서 로고는 따로 읽어 주지 않아요. unoptimized: 작게 압축되면 흐려져서 원본을 그대로 써요. */}
+            <Image src={map.logo} alt="" width={22} height={22} unoptimized className="shrink-0 rounded-[6px]" />
             {map.name}
           </a>
         ))}
       </div>
-      <p className="text-xs opacity-60">지도에서 출발지와 도착지를 붙여 넣고 대중교통 시간을 확인해 보세요.</p>
+      <p className="text-sm text-muted">지도에서 출발지와 도착지를 붙여 넣고 대중교통 시간을 확인해 보세요.</p>
     </div>
   );
 }
@@ -82,10 +85,10 @@ function AddressRow({
   return (
     <div className="flex items-center justify-between gap-3">
       <div className="min-w-0">
-        <dt className="text-xs opacity-60">{label}</dt>
-        <dd className="break-words">{value ?? missing}</dd>
+        <dt className="text-sm text-muted">{label}</dt>
+        <dd className="wrap-anywhere">{value ?? missing}</dd>
         {failed && (
-          <p role="alert" className="text-xs text-red-600">
+          <p role="alert" className="text-sm text-error">
             복사하지 못했어요. 주소를 길게 눌러 복사해 주세요.
           </p>
         )}
@@ -95,7 +98,7 @@ function AddressRow({
           type="button"
           onClick={copy}
           aria-label={`${label} 주소 복사`}
-          className={`${secondaryButtonClass} h-9 shrink-0 px-3 text-sm`}
+          className={smallButtonClass}
         >
           <span aria-live="polite">{copied ? "복사했어요" : "복사"}</span>
         </button>

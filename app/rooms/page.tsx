@@ -4,24 +4,23 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ROOM_COLUMNS, ROOM_LIMIT, formatArea, listPrice, type Room } from "@/lib/rooms";
+import { ROOM_COLUMNS, ROOM_LIMIT, type Room } from "@/lib/rooms";
 import { signOut } from "./actions";
-
-const addButtonClass =
-  "flex h-12 w-full items-center justify-center rounded-lg bg-foreground px-6 text-base font-semibold text-background sm:w-fit";
+import { RoomCards } from "./room-cards";
+import { primaryButtonClass, smallButtonClass } from "./room-form";
 
 export default function RoomsPage() {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-8 px-5 py-6">
-      <Suspense fallback={<div className="h-10" />}>
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-6 px-5 pt-6 pb-26">
+      <Suspense fallback={<div className="h-11" />}>
         <AccountBar />
       </Suspense>
       <Suspense fallback={null}>
         <WorkAddressNotice />
       </Suspense>
-      <section className="flex flex-col gap-5">
-        <h1 className="text-2xl font-bold">내 후보 방</h1>
-        <Suspense fallback={<p className="text-sm opacity-60">불러오는 중…</p>}>
+      <section className="flex flex-col gap-4">
+        <h1 className="px-1 text-2xl leading-[1.3] font-bold">내 후보 방</h1>
+        <Suspense fallback={<p className="px-1 text-muted">불러오는 중…</p>}>
           <RoomList />
         </Suspense>
       </section>
@@ -38,65 +37,48 @@ async function RoomList() {
     .order("created_at", { ascending: true });
 
   if (error) {
-    return <p role="alert" className="text-sm text-red-600">방 목록을 불러오지 못했어요. 새로 고침해 주세요.</p>;
+    return <p role="alert" className="px-1 text-error">방 목록을 불러오지 못했어요. 새로 고침해 주세요.</p>;
   }
 
   const rooms = (data ?? []) as Room[];
+  if (rooms.length === 0) {
+    return (
+      <div className="card flex flex-col gap-4">
+        <p className="text-center">아직 후보 방이 없어요</p>
+        <Link href="/rooms/new" className={primaryButtonClass}>
+          후보 방 넣기
+        </Link>
+      </div>
+    );
+  }
+
   const full = rooms.length >= ROOM_LIMIT;
 
   return (
     <>
       {full ? (
         <div className="flex flex-col gap-2">
-          <button type="button" disabled className={`${addButtonClass} opacity-40`}>
+          <button type="button" disabled className={primaryButtonClass}>
             후보 방 넣기
           </button>
-          <p className="text-sm opacity-70">{ROOM_LIMIT}개까지 넣을 수 있어요</p>
+          <p className="px-1 text-muted">{ROOM_LIMIT}개까지 넣을 수 있어요</p>
         </div>
       ) : (
-        <Link href="/rooms/new" className={addButtonClass}>
+        <Link href="/rooms/new" className={primaryButtonClass}>
           후보 방 넣기
         </Link>
       )}
 
-      {rooms.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-black/15 p-8 text-center text-sm opacity-70 dark:border-white/20">
-          아직 후보 방이 없어요
+      <div className="flex items-center justify-between gap-3">
+        <p className="px-1 text-muted tabular-nums">
+          {rooms.length} / {ROOM_LIMIT}개
         </p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm opacity-60">
-              {rooms.length} / {ROOM_LIMIT}개
-            </p>
-            {/* 한 표에서 비교하기 (S11) */}
-            <Link
-              href="/compare"
-              className="flex h-10 items-center rounded-lg border border-black/15 px-4 text-sm font-semibold dark:border-white/20"
-            >
-              비교 표 보기
-            </Link>
-          </div>
-          <ul className="divide-y divide-black/10 border-y border-black/10 dark:divide-white/15 dark:border-white/15">
-            {rooms.map((room) => (
-              <li key={room.id}>
-                <Link
-                  href={`/rooms/${room.id}`}
-                  className="flex items-center justify-between gap-4 py-4 hover:bg-black/[0.03] dark:hover:bg-white/5"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-base font-semibold">{room.name}</span>
-                    {room.area_m2 !== null && (
-                      <span className="block text-sm opacity-60">{formatArea(room.area_m2)}</span>
-                    )}
-                  </span>
-                  <span className="shrink-0 text-right text-base tabular-nums">{listPrice(room)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+        {/* 한 표에서 비교하기 (S11) */}
+        <Link href="/compare" className={smallButtonClass}>
+          비교 표 보기
+        </Link>
+      </div>
+      <RoomCards rooms={rooms} />
     </>
   );
 }
@@ -111,18 +93,18 @@ async function AccountBar() {
 
   return (
     <header className="flex items-center justify-between gap-3">
-      <p className="min-w-0 truncate text-sm opacity-80">{claims.email}</p>
+      <p className="min-w-0 truncate px-1 text-muted">{claims.email}</p>
       <div className="flex shrink-0 gap-2">
         <Link
           href="/settings"
-          className="flex h-10 items-center rounded-lg border border-black/15 px-4 text-sm font-medium dark:border-white/20"
+          className={smallButtonClass}
         >
           설정
         </Link>
         <form action={signOut}>
           <button
             type="submit"
-            className="h-10 rounded-lg border border-black/15 px-4 text-sm font-medium dark:border-white/20"
+            className={smallButtonClass}
           >
             로그아웃
           </button>
@@ -142,7 +124,7 @@ async function WorkAddressNotice() {
   return (
     <Link
       href="/settings"
-      className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+      className="card flex items-center justify-between gap-3 py-4"
     >
       <span>회사 주소를 적어 주세요. 한 번만 적으면 돼요.</span>
       <span className="shrink-0 font-semibold">적기 ›</span>

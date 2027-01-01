@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { useRouter } from "next/navigation";
 import { CAPTURE_ACCEPT } from "@/lib/captures";
 import { useCaptureUpload } from "../use-capture-upload";
-import { primaryButtonClass } from "../room-form";
+import { secondaryButtonClass } from "../room-form";
 
 export function CaptureRoomButton() {
   const router = useRouter();
@@ -17,10 +17,10 @@ export function CaptureRoomButton() {
   });
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-black/15 p-4 dark:border-white/20">
+    <section className="card flex flex-col gap-4">
       <div>
-        <h2 className="text-base font-semibold">캡처로 넣기</h2>
-        <p className="mt-1 text-sm leading-6 opacity-70">
+        <h2 className="text-lg font-semibold">캡처로 넣기</h2>
+        <p className="mt-1 text-muted">
           부동산 앱에서 찍은 방 화면 1장으로 새 방을 만들어요. 10MB까지 올릴 수 있어요.
         </p>
       </div>
@@ -41,12 +41,12 @@ export function CaptureRoomButton() {
         type="button"
         disabled={pending}
         onClick={() => inputRef.current?.click()}
-        className={primaryButtonClass}
+        className={secondaryButtonClass}
       >
         {pending ? "올리는 중…" : "캡처 고르기"}
       </button>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-error">
           {error}
         </p>
       )}

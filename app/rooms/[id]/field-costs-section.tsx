@@ -17,17 +17,25 @@ import {
   type FieldCostsFormValues,
   type Room,
 } from "@/lib/rooms";
+import { CheckBadge } from "@/app/badges";
 import { updateFieldCosts, type FieldCostsFormState } from "../actions";
-import { inputClass, primaryButtonClass, secondaryButtonClass } from "../room-form";
+import { inputClass, primaryButtonClass, secondaryButtonClass, textButtonClass } from "../room-form";
+import { CheckIcon, DashIcon } from "@/app/icons";
+import { NotYet, Row, Rows } from "./rows";
+import { useToast } from "@/app/toast";
 
 const initialState: FieldCostsFormState = { status: "idle" };
 
 export function FieldCostsSection({ room }: { room: Room }) {
   const [editing, setEditing] = useState(false);
+  const [toast, showToast] = useToast();
   const [state, formAction, pending] = useActionState(
     async (prev: FieldCostsFormState, formData: FormData) => {
       const next = await updateFieldCosts(room.id, prev, formData);
-      if (next.status === "saved") setEditing(false);
+      if (next.status === "saved") {
+        setEditing(false);
+        showToast("저장했어요");
+      }
       return next;
     },
     initialState,
@@ -37,14 +45,14 @@ export function FieldCostsSection({ room }: { room: Room }) {
   const isJeonse = room.contract_type === "jeonse";
 
   return (
-    <section aria-labelledby="field-costs-title" className="flex flex-col gap-3 rounded-xl border border-black/10 p-4 dark:border-white/15">
+    <section aria-labelledby="field-costs-title" className="card flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="field-costs-title" className="text-base font-semibold">
+        <h2 id="field-costs-title" className="text-lg font-semibold">
           현장에서 들은 것
         </h2>
         {!editing && !empty && (
-          <button type="button" onClick={() => setEditing(true)} className={`${secondaryButtonClass} h-9 px-3 text-sm`}>
-            고치기
+          <button type="button" onClick={() => setEditing(true)} className={textButtonClass}>
+            수정
           </button>
         )}
       </div>
@@ -62,67 +70,67 @@ export function FieldCostsSection({ room }: { room: Room }) {
         />
       ) : empty ? (
         <div className="flex flex-col gap-3">
-          <p className="text-sm opacity-70">
+          <p className="text-muted">
             방을 보러 가서 중개사에게 들은 관리비, 관리비에 포함된 항목, 입주 가능일을 적어 주세요.
           </p>
-          <button type="button" onClick={() => setEditing(true)} className={`${secondaryButtonClass} h-11 text-sm`}>
+          <button type="button" onClick={() => setEditing(true)} className={secondaryButtonClass}>
             현장에서 들은 것 적기
           </button>
         </div>
       ) : (
-        <>
-          <Summary room={room} isJeonse={isJeonse} />
-          {state.status === "saved" && (
-            <p role="status" className="text-sm opacity-70">
-              저장했어요
-            </p>
-          )}
-        </>
+        <Summary room={room} isJeonse={isJeonse} />
       )}
+      {toast}
     </section>
   );
 }
 
+// 포함 항목은 "포함 / 따로 냄 / 모름"으로 묶어요. 해당하는 항목이 없는 줄은 빼요. (docs/design.md)
 function Summary({ room, isJeonse }: { room: Room; isJeonse: boolean }) {
   const included = COST_ITEMS.filter((item) => room.included_items.includes(item));
-  const separate = COST_ITEMS.filter((item) => !room.included_items.includes(item));
-  const notYet = <span className="text-sm opacity-40">아직 안 적었어요</span>;
+  const rest = COST_ITEMS.filter((item) => !room.included_items.includes(item));
+  const separate = rest.filter((item) => room.separate_costs[item] !== undefined);
+  const unknown = rest.filter((item) => room.separate_costs[item] === undefined);
+  const names = (items: CostItem[]) => items.map((item) => COST_ITEM_LABELS[item]).join(", ");
   return (
-    <dl className="flex flex-col divide-y divide-black/10 text-sm dark:divide-white/15">
-      <SummaryRow label="관리비">
-        <span className="flex items-center gap-2">
-          {needsCheck(room, "maintenance_fee") && room.maintenance_fee !== null && (
-            <span className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-semibold text-amber-950 dark:bg-amber-400/30 dark:text-amber-100">
-              확인 필요
-            </span>
-          )}
-          {room.maintenance_fee !== null ? formatMoney(room.maintenance_fee) : notYet}
-        </span>
-      </SummaryRow>
-      <SummaryRow label="관리비에 포함">
-        {included.length > 0 ? included.map((item) => COST_ITEM_LABELS[item]).join(", ") : <span className="opacity-60">없음</span>}
-      </SummaryRow>
-      {separate.map((item) => (
-        <SummaryRow key={item} label={`${COST_ITEM_LABELS[item]} (따로 냄)`}>
-          {room.separate_costs[item] !== undefined ? `한 달 ${formatMoney(room.separate_costs[item])}` : notYet}
-        </SummaryRow>
-      ))}
-      {isJeonse && (
-        <SummaryRow label="대출 이자·보험료">
-          {room.jeonse_monthly_interest !== null ? `한 달 ${formatMoney(room.jeonse_monthly_interest)}` : notYet}
-        </SummaryRow>
+    <Rows>
+      <Row label="관리비">
+        {room.maintenance_fee !== null ? formatMoney(room.maintenance_fee) : <NotYet />}
+        {needsCheck(room, "maintenance_fee") && room.maintenance_fee !== null && <CheckBadge />}
+      </Row>
+      {included.length > 0 && (
+        <Row label="포함">
+          <IconLine icon={<CheckIcon />}>{names(included)}</IconLine>
+        </Row>
       )}
-      <SummaryRow label="입주 가능일">{room.move_in !== null ? formatMoveIn(room.move_in) : notYet}</SummaryRow>
-    </dl>
+      {separate.length > 0 && (
+        <Row label="따로 냄">
+          <IconLine icon={<DashIcon />}>
+            {separate.map((item) => `${COST_ITEM_LABELS[item]} ${formatMoney(room.separate_costs[item]!)}`).join(", ")}
+          </IconLine>
+        </Row>
+      )}
+      {unknown.length > 0 && (
+        <Row label="모름">
+          <NotYet>{names(unknown)}</NotYet>
+        </Row>
+      )}
+      {isJeonse && (
+        <Row label="대출 이자·보험료">
+          {room.jeonse_monthly_interest !== null ? `한 달 ${formatMoney(room.jeonse_monthly_interest)}` : <NotYet />}
+        </Row>
+      )}
+      <Row label="입주 가능일">{room.move_in !== null ? formatMoveIn(room.move_in) : <NotYet />}</Row>
+    </Rows>
   );
 }
 
-function SummaryRow({ label, children }: { label: string; children: React.ReactNode }) {
+function IconLine({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-2.5">
-      <dt className="shrink-0 opacity-60">{label}</dt>
-      <dd className="text-right text-base tabular-nums">{children}</dd>
-    </div>
+    <span className="flex items-start gap-1.5">
+      <span className="flex h-6 items-center">{icon}</span>
+      <span>{children}</span>
+    </span>
   );
 }
 
@@ -157,13 +165,13 @@ function FieldCostsForm({
       <MoneyField id="maintenance_fee" label="관리비 (한 달)" placeholder="7" defaultValue={values.maintenance_fee} error={errors.maintenance_fee} />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">관리비에 포함된 항목</legend>
-        <p className="text-sm opacity-60">체크하지 않은 항목은 따로 내는 돈이에요.</p>
+        <legend className="mb-1 font-medium">관리비에 포함된 항목</legend>
+        <p className="text-muted">체크하지 않은 항목은 따로 내는 돈이에요.</p>
         <div className="grid grid-cols-3 gap-2">
           {COST_ITEMS.map((item) => (
             <label
               key={item}
-              className="flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-black/15 text-sm has-checked:border-foreground has-checked:bg-foreground has-checked:font-semibold has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 dark:border-white/20"
+              className="choice"
             >
               <input
                 type="checkbox"
@@ -181,7 +189,7 @@ function FieldCostsForm({
 
       {separate.length > 0 && (
         <div className="flex flex-col gap-3">
-          <p className="text-sm font-medium">따로 내는 돈 (한 달 예상 금액)</p>
+          <p className="font-medium">따로 내는 돈 (한 달 예상 금액)</p>
           <div className="grid grid-cols-2 gap-3">
             {separate.map((item) => (
               <MoneyField
@@ -208,7 +216,7 @@ function FieldCostsForm({
       )}
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">입주 가능일</legend>
+        <legend className="mb-1 font-medium">입주 가능일</legend>
         <div className="grid grid-cols-3 gap-2">
           {(
             [
@@ -219,7 +227,7 @@ function FieldCostsForm({
           ).map(([value, label]) => (
             <label
               key={value}
-              className="flex h-11 cursor-pointer items-center justify-center rounded-lg border border-black/15 text-sm has-checked:border-foreground has-checked:bg-foreground has-checked:font-semibold has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 dark:border-white/20"
+              className="choice"
             >
               <input
                 type="radio"
@@ -243,20 +251,20 @@ function FieldCostsForm({
             className={inputClass}
           />
         )}
-        {errors.move_in && <p className="text-sm text-red-600">{errors.move_in}</p>}
+        {errors.move_in && <p className="text-error">{errors.move_in}</p>}
       </fieldset>
 
       {message && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-error">
           {message}
         </p>
       )}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancel} disabled={pending} className={secondaryButtonClass}>
-          그만두기
+          취소
         </button>
         <button type="submit" disabled={pending} className={primaryButtonClass}>
-          {pending ? "저장하는 중…" : "저장하기"}
+          {pending ? "저장하는 중…" : "저장"}
         </button>
       </div>
     </form>
@@ -278,7 +286,7 @@ function MoneyField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="font-medium">
         {label}
       </label>
       <div className="relative">
@@ -293,12 +301,12 @@ function MoneyField({
           autoComplete="off"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className={`${inputClass} pr-14 tabular-nums`}
+          className={`${inputClass} pr-16 tabular-nums`}
         />
-        <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm opacity-60">만 원</span>
+        <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-muted">만 원</span>
       </div>
       {error && (
-        <p id={`${id}-error`} className="text-sm text-red-600">
+        <p id={`${id}-error`} className="text-error">
           {error}
         </p>
       )}

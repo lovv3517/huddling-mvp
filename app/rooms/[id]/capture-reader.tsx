@@ -42,7 +42,7 @@ export function CaptureReader({ roomId }: { roomId: string }) {
   // 주소에 ?read= 가 남아 있으면 아직 읽는 중이에요.
   if (captureId) {
     return (
-      <p role="status" className="flex items-center gap-2 rounded-lg bg-black/5 px-4 py-3 text-sm dark:bg-white/10">
+      <p role="status" className="flex items-center gap-2 rounded-2xl bg-black/4 px-4 py-3">
         <span aria-hidden className="size-3 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent" />
         캡처를 읽는 중이에요. 그동안 직접 적어도 돼요.
       </p>
@@ -62,17 +62,17 @@ export function CaptureReader({ roomId }: { roomId: string }) {
 
   const tone =
     view.status === "filled"
-      ? "bg-amber-100 text-amber-950 dark:bg-amber-400/15 dark:text-amber-100"
-      : "bg-black/5 dark:bg-white/10";
+      ? "bg-[#ffe7ec]"
+      : "bg-black/4";
 
   return (
-    <div role="status" className={`flex items-start justify-between gap-3 rounded-lg px-4 py-3 text-sm leading-6 ${tone}`}>
+    <div role="status" className={`flex items-start justify-between gap-3 rounded-2xl px-4 py-3 ${tone}`}>
       <p>{message}</p>
       <button
         type="button"
         onClick={() => setResult(null)}
         aria-label="안내 닫기"
-        className="-mr-1 shrink-0 px-1 opacity-60 hover:opacity-100"
+        className="-my-2.5 -mr-3 flex size-11 shrink-0 items-center justify-center text-muted hover:text-foreground"
       >
         ✕
       </button>
